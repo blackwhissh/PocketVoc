@@ -29,6 +29,8 @@ export interface Word {
   pattern?: string
   tags: string[]
   example?: Example
+  captureId?: string
+  cloze?: boolean
 }
 
 export const RETENTIONS = [80, 90, 95] as const
@@ -95,6 +97,13 @@ export interface Struggle {
   wordId: string
   label: string
   lapses: number
+}
+
+export interface CaptureRecord {
+  id: string
+  sentence: string
+  createdAt: number
+  image?: Blob
 }
 
 export interface DayCount {

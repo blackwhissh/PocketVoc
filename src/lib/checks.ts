@@ -1,4 +1,5 @@
 import { promptText } from './practice.ts'
+import { clozeSentence } from './sentence.ts'
 import type { PromptSide } from './practice.ts'
 import type { Word } from './types.ts'
 
@@ -25,6 +26,10 @@ export function checkExpected(word: Word, kind: CheckKind): string {
 
 export function promptForCheck(word: Word, side: PromptSide, kind: CheckKind | undefined): string {
   if (kind === 'article' && side === 'de') return word.german
+  if (side === 'de' && word.cloze && word.example?.sentence) {
+    const blank = clozeSentence(word.example.sentence, word.german)
+    if (blank) return blank
+  }
   return promptText(word, side)
 }
 

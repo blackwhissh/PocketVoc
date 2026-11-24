@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
+import { clozeSentence, splitSentence } from './sentence.ts'
 import { includeInDirection, missingEnWordIds } from './cards.ts'
 import { formatGap, germanKey, seedId } from './format.ts'
 import { parseImport } from './import.ts'
@@ -331,6 +332,18 @@ describe('seven days', () => {
     expect(days[6]?.reviews).toBe(1)
     expect(days[5]?.reviews).toBe(0)
     expect(germanKey('Äpfel')).toBe('aepfel')
+  })
+})
+
+describe('sentences', () => {
+  it('keeps compounds whole and attaches the article', () => {
+    expect(splitSentence('Der Apfel ist süß, und das Brot liegt hier.')).toEqual([
+      { german: 'Apfel', article: 'der' },
+      { german: 'süß' },
+      { german: 'Brot', article: 'das' },
+      { german: 'liegt' },
+    ])
+    expect(clozeSentence('Der Apfel ist süß.', 'Apfel')).toBe('Der ____ ist süß.')
   })
 })
 

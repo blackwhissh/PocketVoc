@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { baseWordId, enCardId, includeInDirection, missingEnWordIds } from './cards.ts'
-import { headword, startOfLocalDay } from './format.ts'
+import { germanKey, headword, startOfLocalDay } from './format.ts'
 import { parseImport } from './import.ts'
 import { summarizeProgress } from './practice.ts'
 import { planPractice, type DeckCard } from './queue.ts'
@@ -9,7 +9,7 @@ import { withDefaults } from './settings.ts'
 import { practiceStreak, suggestTopic, lastSevenDays, weekRecall, weekReviewCount } from './stats.ts'
 import type { Card, Grade } from 'ts-fsrs'
 import { State } from 'ts-fsrs'
-import type { Level, PracticePlan, ReviewLogRecord, Settings, StoredCard, Word } from './types.ts'
+import type { Level, PracticePlan, ReviewLogRecord, Settings, StoredCard, Word, CaptureRecord } from './types.ts'
 import { SETTINGS_ID } from './types.ts'
 import { SEED_WORDS } from './vocab.ts'
 
@@ -18,6 +18,7 @@ interface PocketTables {
   cards: EntityTable<StoredCard, 'wordId'>
   logs: EntityTable<ReviewLogRecord, 'id'>
   settings: EntityTable<Settings, 'id'>
+  captures: EntityTable<CaptureRecord, 'id'>
 }
 
 export const db = new Dexie('pocketvoc') as Dexie & PocketTables
@@ -27,6 +28,14 @@ db.version(1).stores({
   cards: 'wordId, due, state',
   logs: 'id, wordId, reviewedAt, previousState',
   settings: 'id',
+})
+
+db.version(2).stores({
+  words: 'id, level, german',
+  cards: 'wordId, due, state',
+  logs: 'id, wordId, reviewedAt, previousState',
+  settings: 'id',
+  captures: 'id',
 })
 
 export async function seedIfNeeded(now = new Date()): Promise<void> {
@@ -235,6 +244,59 @@ export async function addWord(word: Word, now = new Date()): Promise<void> {
     await db.words.add(word)
     await db.cards.bulkAdd(cards)
   })
+}
+
+export async function addCapturedWords(
+  pieces: readonly { german: string; translation: string; article?: Word['article'] }[],
+  sentence: string,
+  level: Level,
+  image?: Blob,
+  now = new Date(),
+): Promise<{ added: number; skipped: number }> {
+  const existing = new Set((await db.words.toArray()).map((word) => germanKey(word.german)))
+  const captureId = crypto.randomUUID()
+  const words: Word[] = []
+  const cards: StoredCard[] = []
+  let skipped = 0
+  for (const piece of pieces) {
+    const german = piece.german.trim()
+    const translation = piece.translation.trim()
+    if (!german || !translation || existing.has(germanKey(german))) {
+      skipped += 1
+      continue
+    }
+    existing.add(germanKey(german))
+    const id = `user-${crypto.randomUUID()}`
+    words.push({
+      id,
+      german,
+      translations: [translation],
+      level,
+      wordType: piece.article ? 'noun' : 'other',
+      tags: ['personal'],
+      cloze: true,
+      captureId,
+      example: { sentence: sentence.trim(), translation: '' },
+      ...(piece.article ? { article: piece.article } : {}),
+    })
+    cards.push(storedFromCard(id, emptyCard(now)))
+  }
+  if (words.length === 0) return { added: 0, skipped }
+  await db.transaction('rw', db.words, db.cards, db.captures, async () => {
+    await db.captures.add({
+      id: captureId,
+      sentence: sentence.trim(),
+      createdAt: now.getTime(),
+      ...(image ? { image } : {}),
+    })
+    await db.words.bulkAdd(words)
+    await db.cards.bulkAdd(cards)
+  })
+  return { added: words.length, skipped }
+}
+
+export async function loadCapture(id: string): Promise<CaptureRecord | undefined> {
+  return db.captures.get(id)
 }
 
 export async function updateWord(word: Word): Promise<void> {

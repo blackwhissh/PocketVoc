@@ -9,6 +9,7 @@ export function Home({
   onPracticeWords,
   onWords,
   onOpenSettings,
+  onCapture,
   onWeak,
   onSettings,
 }: {
@@ -18,6 +19,7 @@ export function Home({
   onPracticeWords: (wordIds: string[]) => void
   onWords: () => void
   onOpenSettings: () => void
+  onCapture: () => void
   onWeak: () => void
   onSettings: (settings: Settings) => Promise<void>
 }) {
@@ -96,6 +98,9 @@ export function Home({
 
       <button type="button" className="primary" disabled={sessionCount === 0} onClick={onPractice}>
         {sessionCount === 0 ? 'Nothing to practice' : sessionCount < ready ? `Practice ${sessionCount}` : 'Practice'}
+      </button>
+      <button type="button" className="ghost" onClick={onCapture}>
+        Add a sentence
       </button>
 
       <div className="goal">

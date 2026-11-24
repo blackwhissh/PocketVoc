@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { defaultSettings, getSettings, loadPlan, saveSettings, seedIfNeeded } from './lib/db.ts'
 import { applySignals, notifyIfHidden } from './lib/device.ts'
 import type { Level, PracticePlan, Settings } from './lib/types.ts'
+import { Capture } from './screens/Capture.tsx'
 import { Home } from './screens/Home.tsx'
 import { Review } from './screens/Review.tsx'
 import { Settings as SettingsScreen } from './screens/Settings.tsx'
@@ -9,7 +10,7 @@ import { Weak } from './screens/Weak.tsx'
 import { Welcome } from './screens/Welcome.tsx'
 import { Words } from './screens/Words.tsx'
 
-type View = 'home' | 'review' | 'words' | 'settings' | 'weak'
+type View = 'home' | 'review' | 'words' | 'settings' | 'weak' | 'capture'
 
 async function keepStorage() {
   try {
@@ -100,8 +101,18 @@ export function App() {
           onPracticeWords={(wordIds) => openReview(wordIds)}
           onWords={() => setView('words')}
           onOpenSettings={() => setView('settings')}
+          onCapture={() => setView('capture')}
           onWeak={() => setView('weak')}
           onSettings={changeSettings}
+        />
+      )}
+      {ready && settings && view === 'capture' && (
+        <Capture
+          settings={settings}
+          onBack={async () => {
+            await refresh()
+            setView('home')
+          }}
         />
       )}
       {ready && settings && view === 'settings' && (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { answersMatch, checkCorrection, checkExpected, promptForCheck, wordChecks } from '../lib/checks.ts'
 import { reviewSide } from '../lib/cards.ts'
-import { applyReview, loadPlan, loadWord, revertReview } from '../lib/db.ts'
+import { applyReview, loadCapture, loadPlan, loadWord, revertReview } from '../lib/db.ts'
 import { speakGerman, stopSpeech } from '../lib/device.ts'
 import { formatGap, headword, typeLabel } from '../lib/format.ts'
 import { germanToSpeak, promptText, type PromptSide } from '../lib/practice.ts'
@@ -323,6 +323,7 @@ export function Review({
           <p className="meta">
             {shown.word.level} · {typeLabel(shown.word.wordType)}
           </p>
+          {shown.word.captureId && <CapturePhoto id={shown.word.captureId} />}
           {shown.side === 'en' && <p className="cue">Recall the German</p>}
           {revealed || currentCheck ? (
             <h1 className="word">{prompt}</h1>
@@ -414,6 +415,25 @@ export function Review({
       </div>
     </section>
   )
+}
+
+function CapturePhoto({ id }: { id: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let current: string | null = null
+    let cancelled = false
+    void loadCapture(id).then((record) => {
+      if (cancelled || !record?.image) return
+      current = URL.createObjectURL(record.image)
+      setUrl(current)
+    })
+    return () => {
+      cancelled = true
+      if (current) URL.revokeObjectURL(current)
+    }
+  }, [id])
+  if (!url) return null
+  return <img className="capture-photo" src={url} alt="" />
 }
 
 function Answer({
