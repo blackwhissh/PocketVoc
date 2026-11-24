@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { PACKS, wordsMissingFromPack } from './packs.ts'
-import { articleWords, levelReadout, levelSample, patternWords } from './drills.ts'
+import { articleWords, levelReadout, levelSample, patternWords, suggestedLevels } from './drills.ts'
 import { LATER_NOTES } from './later.ts'
 import { reminderBody } from './device.ts'
 import { compoundFor, ipaFor } from './shape.ts'
@@ -402,6 +402,15 @@ describe('drills', () => {
     expect(patternWords(nouns).map((word) => word.german)).toEqual(['gehen'])
     expect(levelSample(nouns, 2)).toHaveLength(2)
     expect(levelReadout(3, 4)).toContain('not a placement certificate')
+    expect(
+      suggestedLevels([
+        { level: 'A1', known: true },
+        { level: 'A1', known: true },
+        { level: 'A2', known: false },
+        { level: 'A2', known: false },
+      ]),
+    ).toEqual(['A1', 'A2'])
+    expect(suggestedLevels([{ level: 'A1', known: false }])).toEqual(['A1'])
     expect(reminderBody(4, 'das Haus')).toBe('das Haus is waiting.')
     expect(reminderBody(4, null)).toBe('4 German cards are waiting.')
   })

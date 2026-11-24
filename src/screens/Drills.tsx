@@ -1,19 +1,29 @@
 import { useEffect, useState } from 'react'
 import { answersMatch } from '../lib/checks.ts'
 import { listWords } from '../lib/db.ts'
-import { articleWords, levelReadout, levelSample, patternWords } from '../lib/drills.ts'
+import { articleWords, levelReadout, levelSample, patternWords, suggestedLevels } from '../lib/drills.ts'
 import { headword } from '../lib/format.ts'
-import type { Settings, Word } from '../lib/types.ts'
+import type { Level, Settings, Word } from '../lib/types.ts'
 
 type Mode = 'menu' | 'article' | 'pattern' | 'level'
 
-export function Drills({ settings, onBack }: { settings: Settings; onBack: () => void }) {
+export function Drills({
+  settings,
+  onBack,
+  onSettings,
+}: {
+  settings: Settings
+  onBack: () => void
+  onSettings: (settings: Settings) => Promise<void>
+}) {
   const [mode, setMode] = useState<Mode>('menu')
-  const [words, setWords] = useState<Word[]>([])
+  const [deck, setDeck] = useState<Word[]>([])
 
   useEffect(() => {
-    void listWords().then((all) => setWords(all.filter((word) => settings.levels.includes(word.level))))
-  }, [settings.levels])
+    void listWords().then(setDeck)
+  }, [])
+
+  const words = deck.filter((word) => settings.levels.includes(word.level))
 
   return (
     <section className="screen">
@@ -40,7 +50,13 @@ export function Drills({ settings, onBack }: { settings: Settings; onBack: () =>
       )}
       {mode === 'article' && <ArticleRound words={articleWords(words)} />}
       {mode === 'pattern' && <PatternRound words={patternWords(words)} />}
-      {mode === 'level' && <LevelRound words={levelSample(words)} />}
+      {mode === 'level' && (
+        <LevelRound
+          words={levelSample(deck)}
+          current={settings.levels}
+          onApply={(levels) => void onSettings({ ...settings, levels })}
+        />
+      )}
     </section>
   )
 }
@@ -138,27 +154,52 @@ function PatternRound({ words }: { words: Word[] }) {
   )
 }
 
-function LevelRound({ words }: { words: Word[] }) {
+function LevelRound({
+  words,
+  current,
+  onApply,
+}: {
+  words: Word[]
+  current: Level[]
+  onApply: (levels: Level[]) => void
+}) {
   const [index, setIndex] = useState(0)
   const [known, setKnown] = useState(0)
+  const [results, setResults] = useState<{ level: Level; known: boolean }[]>([])
   const word = words[index]
-  if (words.length === 0) return <p className="quiet">No words are in the selected levels.</p>
-  if (!word) return <p className="note">{levelReadout(known, words.length)}</p>
+  if (words.length === 0) return <p className="quiet">No words are on this phone yet.</p>
+  if (!word) {
+    const suggestion = suggestedLevels(results)
+    const same = suggestion.join() === current.join()
+    return (
+      <>
+        <p className="note">{levelReadout(known, words.length)}</p>
+        <p className="quiet">
+          {same
+            ? `Your levels already match this check: ${suggestion.join(', ')}.`
+            : `A rough place to start is ${suggestion.join(', ')}.`}
+        </p>
+        {!same && (
+          <button type="button" className="primary" onClick={() => onApply(suggestion)}>
+            Study {suggestion.join(' · ')}
+          </button>
+        )}
+      </>
+    )
+  }
+  function mark(knows: boolean) {
+    setResults((list) => [...list, { level: word.level, known: knows }])
+    if (knows) setKnown((value) => value + 1)
+    setIndex((value) => value + 1)
+  }
   return (
     <>
       <h1 className="title">{headword(word)}</h1>
       <div className="row-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            setKnown((value) => value + 1)
-            setIndex((value) => value + 1)
-          }}
-        >
+        <button type="button" className="primary" onClick={() => mark(true)}>
           I know it
         </button>
-        <button type="button" className="ghost" onClick={() => setIndex((value) => value + 1)}>
+        <button type="button" className="ghost" onClick={() => mark(false)}>
           Not yet
         </button>
       </div>

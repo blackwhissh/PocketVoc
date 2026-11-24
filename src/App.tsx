@@ -130,7 +130,9 @@ export function App() {
           }}
         />
       )}
-      {ready && settings && view === 'drills' && <Drills settings={settings} onBack={() => setView('home')} />}
+      {ready && settings && view === 'drills' && (
+        <Drills settings={settings} onBack={() => setView('home')} onSettings={changeSettings} />
+      )}
       {ready && settings && view === 'grammar' && <Grammar onBack={() => setView('home')} />}
       {ready && settings && view === 'settings' && (
         <SettingsScreen
