@@ -24,7 +24,9 @@ Open the local address Vite prints. The app is a PWA: on iPhone, share the page 
 - Daily goal, streak, and how many reviews this week were recalled
 - Topics, weak-word practice, reminders, and a home-screen badge
 - Hear the German after you reveal the answer
-- JSON, spreadsheet, or Anki plain-text import, plus a JSON backup of words, schedules, history, and settings
+- JSON, spreadsheet, or Anki plain-text import, plus a JSON backup
+- Article, pattern, and level-check drills that do not change the schedule
+- Short grammar notes for articles, word order, and cases
 
 ## Phases
 
@@ -35,7 +37,7 @@ Open the local address Vite prints. The app is a PWA: on iPhone, share the page 
 5. **Bring words in.** Look up a word when you are online. Import a spreadsheet or Anki plain text as well as JSON. Hear a word into the form. Put words in a collection and practice that collection from Settings.
 6. **Sound and shape.** A pronunciation appears when it is known, or when you type one. You can add a second example, split a known compound, attach a picture, and keep your own recording. Unknown pronunciations stay blank.
 7. **Drills.** An article round, a pattern round, and a short level check. None of them changes the review schedule. The level check says it is not a placement certificate. A reminder names one waiting card. Short grammar notes cover articles, word order, and cases.
-8. **Other devices.** The Apple Watch app needs a Mac to build. Sync and generated examples wait on a server and an API key. Generated text, if it is added, stays marked as generated.
+8. **Other devices.** Settings says what is missing. An Apple Watch app needs a Mac. Sync is the JSON backup until there is a server. Generated examples need an API key and would be marked as generated.
 
 ## Data
 

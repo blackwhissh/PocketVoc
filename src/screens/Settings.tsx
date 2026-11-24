@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { requestReminderPermission } from '../lib/device.ts'
+import { LATER_NOTES } from '../lib/later.ts'
 import { clampGoal, hourLabel } from '../lib/settings.ts'
 import {
   DIRECTIONS,
@@ -288,6 +289,13 @@ export function Settings({
         />
         Pronunciation on the answer
       </label>
+
+      <h2>Not on this phone yet</h2>
+      {LATER_NOTES.map((note) => (
+        <p key={note} className="quiet">
+          {note}
+        </p>
+      ))}
     </section>
   )
 }
