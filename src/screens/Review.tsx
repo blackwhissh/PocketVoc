@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { answersMatch, checkCorrection, checkExpected, promptForCheck, wordChecks } from '../lib/checks.ts'
 import { applyReview, loadPlan, loadWord, revertReview } from '../lib/db.ts'
 import { speakGerman, stopSpeech } from '../lib/device.ts'
-import { formatGap, typeLabel } from '../lib/format.ts'
+import { formatGap, headword, typeLabel } from '../lib/format.ts'
 import { germanToSpeak, promptSide, promptText, type PromptSide } from '../lib/practice.ts'
 import { previewRatings, ratingLabel, RATING_ORDER, shouldRequeue, toCardInput } from '../lib/scheduler.ts'
 import { queueAfterUndo } from '../lib/undo.ts'
@@ -49,7 +50,13 @@ export function Review({
   const [remaining, setRemaining] = useState(0)
   const [requeues] = useState(() => new Map<string, number>())
   const [undo, setUndo] = useState<UndoPoint | null>(null)
+  const [checkIndex, setCheckIndex] = useState(0)
+  const [missedCheck, setMissedCheck] = useState(false)
+  const [notes, setNotes] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
+  const [missed, setMissed] = useState<string[]>([])
   const saving = useRef(false)
+  const checkLock = useRef(false)
 
   useEffect(() => {
     if (focus) {
@@ -73,6 +80,11 @@ export function Review({
     setShown(null)
     setRevealed(false)
     setSpeechNote(null)
+    setCheckIndex(0)
+    setMissedCheck(false)
+    setNotes([])
+    setDraft('')
+    checkLock.current = false
     stopSpeech()
     void loadWord(wordId).then((loaded) => {
       if (cancelled) return
@@ -101,7 +113,21 @@ export function Review({
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)
         return
       if (!shown || busy) return
-      if (!revealed && (event.key === ' ' || event.key === 'Enter')) {
+      if (event.key === 'z' && undo) {
+        event.preventDefault()
+        void undoLast()
+        return
+      }
+      const pending = wordChecks(shown.word)[checkIndex]
+      if (!revealed && pending?.kind === 'article') {
+        const picked = { '1': 'der', '2': 'die', '3': 'das' }[event.key]
+        if (picked) {
+          event.preventDefault()
+          answerCheck(picked)
+        }
+        return
+      }
+      if (!revealed && !pending && (event.key === ' ' || event.key === 'Enter')) {
         event.preventDefault()
         setRevealed(true)
         return
@@ -113,22 +139,38 @@ export function Review({
         '4': Rating.Easy,
       }
       const rating = ratingByKey[event.key]
-      if (revealed && rating) {
+      if (revealed && rating && !(missedCheck && rating !== Rating.Again)) {
         event.preventDefault()
         void rate(rating)
-        return
-      }
-      if (event.key === 'z' && undo) {
-        event.preventDefault()
-        void undoLast()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  useEffect(() => {
+    checkLock.current = false
+  }, [checkIndex, wordId])
+
+  function answerCheck(given: string) {
+    if (!shown || checkLock.current) return
+    const checks = wordChecks(shown.word)
+    const current = checks[checkIndex]
+    if (!current) return
+    checkLock.current = true
+    const expected = checkExpected(shown.word, current.kind)
+    if (!answersMatch(current.kind, expected, given)) {
+      setMissedCheck(true)
+      setNotes((currentNotes) => [...currentNotes, checkCorrection(current.kind, expected)])
+    }
+    setDraft('')
+    if (checkIndex + 1 >= checks.length) setRevealed(true)
+    setCheckIndex((currentIndex) => currentIndex + 1)
+  }
+
   async function rate(rating: Grade) {
     if (!shown || !wordId || saving.current) return
+    if (missedCheck && rating !== Rating.Again) return
     saving.current = true
     setBusy(true)
     setError(null)
@@ -149,7 +191,10 @@ export function Review({
         again: rating === Rating.Again,
       })
       setReviewed((count) => count + 1)
-      if (rating === Rating.Again) setAgain((count) => count + 1)
+      if (rating === Rating.Again) {
+        setAgain((count) => count + 1)
+        setMissed((list) => [...list, headword(shown.word)])
+      }
       setRevealed(false)
       setShown(null)
       setQueue((current) => {
@@ -182,7 +227,10 @@ export function Review({
       setQueue((current) => queueAfterUndo(current ?? [], undo))
       setIndex(undo.indexBefore)
       setReviewed((count) => Math.max(0, count - 1))
-      if (undo.again) setAgain((count) => Math.max(0, count - 1))
+      if (undo.again) {
+        setAgain((count) => Math.max(0, count - 1))
+        setMissed((list) => list.slice(0, -1))
+      }
       setUndo(null)
       setRevealed(false)
       setShown(null)
@@ -226,6 +274,7 @@ export function Review({
             <dd>{remaining}</dd>
           </div>
         </dl>
+        {missed.length > 0 && <p className="quiet">Missed {missed.join(', ')}</p>}
         {undo && (
           <button type="button" className="ghost" disabled={busy} onClick={() => void undoLast()}>
             Undo last rating
@@ -244,7 +293,10 @@ export function Review({
   }
 
   const progress = Math.round((index / queue.length) * 100)
-  const prompt = shown ? promptText(shown.word, shown.side) : ''
+  const checks = shown ? wordChecks(shown.word) : []
+  const currentCheck = checks[checkIndex]
+  const prompt = shown ? promptForCheck(shown.word, shown.side, revealed ? undefined : currentCheck?.kind) : ''
+  const grades: Grade[] = missedCheck ? [Rating.Again] : [...RATING_ORDER]
 
   return (
     <section className="screen review">
@@ -271,13 +323,54 @@ export function Review({
             {shown.word.level} · {typeLabel(shown.word.wordType)}
           </p>
           {shown.side === 'en' && <p className="cue">Recall the German</p>}
-          {revealed ? (
+          {revealed || currentCheck ? (
             <h1 className="word">{prompt}</h1>
           ) : (
             <button type="button" className="reveal" onClick={() => setRevealed(true)}>
               <h1 className="word">{prompt}</h1>
               <span>{shown.side === 'en' ? 'Tap for the German' : 'Tap to reveal'}</span>
             </button>
+          )}
+          {!revealed && currentCheck?.kind === 'article' && (
+            <div className="check">
+              <p>{currentCheck.label}</p>
+              <div className="check-choices">
+                {(['der', 'die', 'das'] as const).map((article) => (
+                  <button key={article} type="button" onClick={() => answerCheck(article)}>
+                    {article}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {!revealed && currentCheck && currentCheck.kind !== 'article' && (
+            <form
+              className="check"
+              onSubmit={(event) => {
+                event.preventDefault()
+                answerCheck(draft)
+              }}
+            >
+              <label>
+                {currentCheck.label}
+                <input
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  autoComplete="off"
+                  enterKeyHint="done"
+                />
+              </label>
+              <button type="submit">Check</button>
+            </form>
+          )}
+          {!revealed &&
+            notes.map((note) => (
+              <p key={note} className="check-note">
+                {note}
+              </p>
+            ))}
+          {revealed && missedCheck && (
+            <p className="check-note">That detail was off, so this card comes back soon.</p>
           )}
           {revealed && (
             <Answer
@@ -300,8 +393,8 @@ export function Review({
 
       {error && <p className="error">{error}</p>}
 
-      <div className="ratings" aria-label="How hard was the recall?">
-        {RATING_ORDER.map((rating) => {
+      <div className={`ratings${grades.length === 1 ? ' single' : ''}`} aria-label="How hard was the recall?">
+        {grades.map((rating) => {
           const name = ratingLabel(rating).toLowerCase()
           const gap = shown ? formatGap(shown.reviewedAt, shown.preview[rating].card.due.getTime()) : '…'
           return (

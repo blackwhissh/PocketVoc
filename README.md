@@ -1,0 +1,42 @@
+# German Pocket Trainer
+
+Pocket is a German vocabulary trainer that keeps the deck on the phone. There is no account. Reviews use FSRS: you reveal a card, then mark it Again, Hard, Good, or Easy. The interval on the button is the one that is saved.
+
+## Run it
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+Open the local address Vite prints. The app is a PWA: on iPhone, share the page and choose Add to Home Screen. Saved cards open with no network.
+
+## What it does
+
+- 92 built-in words across A1–B2, plus words you add
+- Due learning cards, then reviews, then new cards, with a daily cap on new cards
+- Sessions of 5, 10, or 20, and Practice more when cards remain
+- German to English, English to German, or mixed
+- Article, plural, and pattern checks. A miss leaves only Again
+- Undo for the last rating
+- Session summary that names every card marked Again
+- Daily goal, streak, and how many reviews this week were recalled
+- Topics, weak-word practice, reminders, and a home-screen badge
+- Hear the German after you reveal the answer
+- JSON backup of words, schedules, history, and settings
+
+## Phases
+
+1. **Checks on the card.** Article, plural, pattern, and the missed-word summary. Done.
+2. **A quieter Today.** Settings on their own screen, the full weak-word list, the last seven days, a retention control, reset for one card, tags, and a separate due date for each direction.
+3. **Sentences you saw.** Photograph or paste a German sentence, confirm the words, keep the photo, and hide one word in that line.
+4. **Packs.** Offline packs of about 25 words, a grammar set, and optional exam-style lists.
+5. **Bring words in.** Dictionary lookup, spreadsheet and Anki import, voice search, and collections.
+6. **Sound and shape.** IPA when it is known, your own recording, a picture, a compound split, and a second example.
+7. **Drills.** An article round, a verb-pattern round, a notification that shows one card, a level check, and short grammar pages.
+8. **Other devices.** The Apple Watch app needs a Mac to build. Sync and generated examples wait on a server and an API key. Generated text, if it is added, stays marked as generated.
+
+## Data
+
+Everything lives in IndexedDB in this browser. Export a backup from the word list before you clear the site data.

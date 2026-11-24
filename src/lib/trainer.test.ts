@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
+import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { formatGap, seedId } from './format.ts'
 import { parseImport } from './import.ts'
 import { germanToSpeak, promptSide, summarizeProgress } from './practice.ts'
@@ -267,6 +268,41 @@ describe('undo', () => {
       'haus',
     ])
     expect(queueAfterUndo(['apfel', 'brot'], { wordId: 'apfel', requeuedAt: null })).toEqual(['apfel', 'brot'])
+  })
+})
+
+describe('card checks', () => {
+  const apple = {
+    id: 'a1-noun-apfel',
+    german: 'Apfel',
+    level: 'A1' as const,
+    wordType: 'noun' as const,
+    translations: ['apple'],
+    article: 'der' as const,
+    plural: 'die Äpfel',
+    tags: [],
+  }
+
+  it('asks for the article, the plural, and a pattern when they exist', () => {
+    expect(wordChecks(apple).map((check) => check.kind)).toEqual(['article', 'plural'])
+    expect(wordChecks({ ...apple, wordType: 'verb', pattern: 'etwas essen' }).map((check) => check.kind)).toEqual([
+      'pattern',
+    ])
+  })
+
+  it('hides the article until it has been answered', () => {
+    expect(promptForCheck(apple, 'de', 'article')).toBe('Apfel')
+    expect(promptForCheck(apple, 'de', 'plural')).toBe('der Apfel')
+    expect(promptForCheck(apple, 'en', 'article')).toBe('apple')
+  })
+
+  it('accepts a plural with or without its article', () => {
+    expect(answersMatch('article', 'der', 'die')).toBe(false)
+    expect(answersMatch('article', 'der', 'der')).toBe(true)
+    expect(answersMatch('plural', 'die Äpfel', 'Äpfel')).toBe(true)
+    expect(answersMatch('plural', 'die Äpfel', 'Apfel')).toBe(false)
+    expect(answersMatch('pattern', 'Ich heiße …', 'ich heiße')).toBe(true)
+    expect(answersMatch('pattern', 'etwas essen', '')).toBe(false)
   })
 })
 

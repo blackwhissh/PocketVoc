@@ -478,11 +478,70 @@ button:disabled {
   line-height: 1.4;
 }
 
+.check {
+  margin-top: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.check p,
+.check label {
+  margin: 0;
+  color: #8a5a3a;
+  font-size: 12px;
+  font-weight: 680;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.check-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.check-choices button,
+.check button[type='submit'] {
+  min-height: 46px;
+  border: 1px solid rgba(28, 23, 18, 0.16);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--card-ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.check input {
+  background: #fffdf8;
+  color: var(--card-ink);
+  border-color: rgba(28, 23, 18, 0.16);
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 16px;
+  font-weight: 520;
+}
+
+.check-note {
+  margin: 12px 0 0;
+  color: #8a3a28;
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 560;
+}
+
 .ratings {
   margin-top: auto;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
+}
+
+.ratings.single {
+  grid-template-columns: 1fr;
 }
 
 .rate {
