@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest'
+import { createEmptyCard, Rating, State } from 'ts-fsrs'
+import { formatGap, seedId } from './format.ts'
+import { parseImport } from './import.ts'
+import { germanToSpeak, promptSide, summarizeProgress } from './practice.ts'
+import { planPractice } from './queue.ts'
+import { clampGoal, cleanTopics, sessionSizeOf, withDefaults } from './settings.ts'
+import { practiceStreak, suggestTopic, weekRecall, weekReviewCount } from './stats.ts'
+import { queueAfterUndo } from './undo.ts'
+import { previewRatings, shouldRequeue } from './scheduler.ts'
+import type { DeckCard } from './queue.ts'
+
+describe('formatGap', () => {
+  const from = Date.parse('2026-11-23T12:00:00Z')
+
+  it('labels minutes, hours, and days', () => {
+    expect(formatGap(from, from + 20_000)).toBe('<1m')
+    expect(formatGap(from, from + 10 * 60_000)).toBe('10m')
+    expect(formatGap(from, from + 3 * 60 * 60_000)).toBe('3h')
+    expect(formatGap(from, from + 4 * 24 * 60 * 60_000)).toBe('4d')
+  })
+})
+
+describe('seed ids', () => {
+  it('keeps case-distinct German words apart', () => {
+    expect(seedId('A1', 'adverb', 'morgen')).toBe('a1-adverb-morgen')
+    expect(seedId('A1', 'noun', 'Morgen')).toBe('a1-noun-morgen')
+    expect(seedId('B1', 'noun', 'Entscheidung')).toBe('b1-noun-entscheidung')
+  })
+})
+
+describe('FSRS ratings', () => {
+  it('schedules a forgotten new card sooner than a confident one', () => {
+    const now = new Date('2026-11-23T12:00:00Z')
+    const card = createEmptyCard(now)
+    const preview = previewRatings(card, now, false)
+    const again = preview[Rating.Again]
+    const hard = preview[Rating.Hard]
+    const good = preview[Rating.Good]
+    const easy = preview[Rating.Easy]
+
+    expect(again.card.due.getTime()).toBeLessThan(hard.card.due.getTime())
+    expect(hard.card.due.getTime()).toBeLessThan(good.card.due.getTime())
+    expect(good.card.due.getTime()).toBeLessThan(easy.card.due.getTime())
+    expect(again.log.state).toBe(State.New)
+    expect(again.card.state).toBe(State.Learning)
+    expect(easy.card.state).toBe(State.Review)
+    expect(good.card.reps).toBe(1)
+    expect(again.card.lapses).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('session requeue', () => {
+  const now = Date.parse('2026-11-23T12:00:00Z')
+
+  it('brings an Again card back inside the same short session', () => {
+    expect(shouldRequeue(Rating.Again, now + 60_000, now, 0)).toBe(true)
+    expect(shouldRequeue(Rating.Again, now + 60_000, now, 2)).toBe(false)
+    expect(shouldRequeue(Rating.Good, now + 60_000, now, 0)).toBe(false)
+  })
+})
+
+describe('practice plan', () => {
+  const now = Date.parse('2026-11-23T12:00:00Z')
+  const cards: DeckCard[] = [
+    { wordId: 'due', level: 'A1', due: now - 1000, state: State.Review, order: 4 },
+    { wordId: 'learning', level: 'A1', due: now - 500, state: State.Learning, order: 5 },
+    { wordId: 'later', level: 'A1', due: now + 3_600_000, state: State.Review, order: 6 },
+    { wordId: 'new-z', level: 'A1', due: now, state: State.New, order: 1 },
+    { wordId: 'new-a', level: 'A1', due: now, state: State.New, order: 2 },
+    { wordId: 'b1', level: 'B1', due: now - 1000, state: State.Review, order: 0 },
+  ]
+
+  it('puts due learning first, then reviews, then a capped set of new cards', () => {
+    const plan = planPractice({
+      cards,
+      selected: ['A1'],
+      now,
+      introducedToday: 0,
+      practicedToday: 2,
+      dailyNewLimit: 1,
+      sessionSize: 20,
+    })
+    expect(plan.readyIds).toEqual(['learning', 'due', 'new-z'])
+    expect(plan.dueReviews).toBe(2)
+    expect(plan.newAvailable).toBe(1)
+    expect(plan.newWaiting).toBe(1)
+    expect(plan.nextDue).toBe(now + 3_600_000)
+    expect(plan.practicedToday).toBe(2)
+  })
+
+  it('ignores levels that are switched off', () => {
+    const plan = planPractice({
+      cards,
+      selected: ['B1'],
+      now,
+      introducedToday: 0,
+      practicedToday: 0,
+      dailyNewLimit: 10,
+    })
+    expect(plan.readyIds).toEqual(['b1'])
+  })
+
+  it('keeps only cards in the chosen topics', () => {
+    const tagged: DeckCard[] = [
+      { wordId: 'bread', level: 'A1', due: now, state: State.New, order: 2, tags: ['food'] },
+      { wordId: 'station', level: 'A1', due: now - 1000, state: State.Review, order: 1, tags: ['travel'] },
+      { wordId: 'mine', level: 'A1', due: now, state: State.New, order: 3, tags: ['personal'] },
+    ]
+    const food = planPractice({
+      cards: tagged,
+      selected: ['A1'],
+      now,
+      introducedToday: 0,
+      practicedToday: 0,
+      dailyNewLimit: 10,
+      topics: ['food'],
+    })
+    expect(food.readyIds).toEqual(['bread'])
+    const all = planPractice({
+      cards: tagged,
+      selected: ['A1'],
+      now,
+      introducedToday: 0,
+      practicedToday: 0,
+      dailyNewLimit: 10,
+      topics: [],
+    })
+    expect(all.readyIds).toEqual(['station', 'bread', 'mine'])
+  })
+})
+
+describe('import', () => {
+  it('reads a plain word list and a backup', () => {
+    const list = parseImport([
+      { german: 'Fenster', translation: 'window', level: 'A1', wordType: 'noun', article: 'das' },
+      { german: '' },
+    ])
+    expect(list.words).toHaveLength(1)
+    expect(list.words[0]?.id).toBe('a1-noun-fenster')
+    expect(list.words[0]?.article).toBe('das')
+    expect(list.skipped).toBe(1)
+
+    const backup = parseImport({
+      format: 'pocketvoc-backup',
+      words: list.words,
+      cards: [
+        {
+          wordId: list.words[0]!.id,
+          due: 1,
+          stability: 1,
+          difficulty: 5,
+          elapsed_days: 0,
+          scheduled_days: 1,
+          learning_steps: 0,
+          reps: 1,
+          lapses: 0,
+          state: 2,
+        },
+      ],
+      logs: [],
+      settings: { id: 'settings', levels: ['A1', 'A2'], dailyNewLimit: 15 },
+    })
+    expect(backup.cards).toHaveLength(1)
+    expect(backup.settings?.dailyNewLimit).toBe(15)
+    expect(backup.settings?.direction).toBe('de-en')
+    expect(backup.settings?.dailyGoal).toBe(15)
+  })
+})
+
+describe('practice settings', () => {
+  it('keeps a fixed direction and splits mixed cards in a stable way', () => {
+    expect(promptSide('a1-noun-apfel', 'de-en')).toBe('de')
+    expect(promptSide('a1-noun-apfel', 'en-de')).toBe('en')
+    expect(promptSide('a1-noun-apfel', 'mixed')).toBe(promptSide('a1-noun-apfel', 'mixed'))
+    const sides = ['a1-noun-apfel', 'a1-verb-gehen', 'b1-verb-vermeiden', 'b2-noun-auffassung', 'a2-noun-termin'].map(
+      (id) => promptSide(id, 'mixed'),
+    )
+    expect(new Set(sides).size).toBe(2)
+  })
+
+  it('fills older saved settings', () => {
+    expect(withDefaults({ levels: ['B1'], dailyNewLimit: 20 })).toMatchObject({
+      levels: ['B1'],
+      dailyNewLimit: 20,
+      dailyGoal: 15,
+      direction: 'de-en',
+      reminders: false,
+      speech: true,
+    })
+    expect(clampGoal(3)).toBe(5)
+    expect(clampGoal(50)).toBe(50)
+    expect(clampGoal(47)).toBe(45)
+    expect(cleanTopics(['food', 'nope', 'study'])).toEqual(['food', 'study'])
+    expect(withDefaults({ levels: ['A1'] }).topics).toEqual([])
+    expect(sessionSizeOf(10)).toBe(10)
+    expect(sessionSizeOf(7)).toBe(20)
+    expect(withDefaults({ levels: ['A1'] }).sessionSize).toBe(20)
+  })
+
+  it('counts a week-long gap as sticking and repeated lapses as needs work', () => {
+    const progress = summarizeProgress(
+      [
+        { wordId: 'kept', level: 'A1', state: State.Review, stability: 12, scheduledDays: 10, lapses: 1 },
+        { wordId: 'short', level: 'A1', state: State.Review, stability: 2, scheduledDays: 2, lapses: 0 },
+        { wordId: 'again', level: 'A1', state: State.Relearning, stability: 1, scheduledDays: 0, lapses: 3 },
+        { wordId: 'other', level: 'B2', state: State.Relearning, stability: 1, scheduledDays: 0, lapses: 4 },
+      ],
+      new Map([
+        ['kept', 'der Apfel'],
+        ['again', 'gut'],
+        ['other', 'die Auffassung'],
+      ]),
+      ['A1'],
+    )
+    expect(progress.remembered).toBe(1)
+    expect(progress.struggling.map((item) => item.label)).toEqual(['gut'])
+    expect(progress.weakIds).toEqual(['again'])
+  })
+})
+
+describe('practice history', () => {
+  const monday = new Date(2026, 10, 23, 9, 0, 0)
+
+  it('counts a streak through today and keeps yesterday alive', () => {
+    const sunday = new Date(2026, 10, 22, 18, 0, 0).getTime()
+    const saturday = new Date(2026, 10, 21, 18, 0, 0).getTime()
+    expect(practiceStreak([saturday, sunday, monday.getTime()], monday)).toBe(3)
+    expect(practiceStreak([saturday, sunday], monday)).toBe(2)
+    expect(practiceStreak([saturday], monday)).toBe(0)
+  })
+
+  it('counts reviews since Monday', () => {
+    const lastSunday = new Date(2026, 10, 22, 23, 0, 0).getTime()
+    expect(weekReviewCount([lastSunday, monday.getTime(), monday.getTime()], monday)).toBe(2)
+  })
+
+  it('counts a recall as anything except Again', () => {
+    const lastSunday = new Date(2026, 10, 22, 23, 0, 0).getTime()
+    const recall = weekRecall(
+      [
+        { reviewedAt: lastSunday, rating: 1 },
+        { reviewedAt: monday.getTime(), rating: 1 },
+        { reviewedAt: monday.getTime(), rating: 3 },
+      ],
+      monday,
+    )
+    expect(recall).toEqual({ total: 2, recalled: 1 })
+  })
+
+  it('points at the topic with the most lapses', () => {
+    const cards = [
+      { level: 'A1' as const, lapses: 3, tags: ['food'] },
+      { level: 'A1' as const, lapses: 1, tags: ['travel'] },
+      { level: 'B2' as const, lapses: 5, tags: ['work'] },
+    ]
+    expect(suggestTopic(cards, ['A1'])).toBe('food')
+    expect(suggestTopic(cards, ['A1'], ['food'])).toBeNull()
+  })
+})
+
+describe('undo', () => {
+  it('removes the Again card that was put back in the queue', () => {
+    expect(queueAfterUndo(['apfel', 'brot', 'haus', 'apfel'], { wordId: 'apfel', requeuedAt: 3 })).toEqual([
+      'apfel',
+      'brot',
+      'haus',
+    ])
+    expect(queueAfterUndo(['apfel', 'brot'], { wordId: 'apfel', requeuedAt: null })).toEqual(['apfel', 'brot'])
+  })
+})
+
+describe('spoken german', () => {
+  it('reads the headword and the example', () => {
+    expect(
+      germanToSpeak({
+        id: 'a1-noun-apfel',
+        german: 'Apfel',
+        level: 'A1',
+        wordType: 'noun',
+        translations: ['apple'],
+        article: 'der',
+        tags: [],
+        example: { sentence: 'Der Apfel ist süß.', translation: 'The apple is sweet.' },
+      }),
+    ).toBe('der Apfel. Der Apfel ist süß.')
+  })
+})
