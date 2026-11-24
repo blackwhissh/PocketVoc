@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { defaultSettings, getSettings, loadPlan, saveSettings, seedIfNeeded } from './lib/db.ts'
-import { applySignals, notifyIfHidden } from './lib/device.ts'
+import { applySignals, notifyIfHidden, NUDGE_CARD_KEY } from './lib/device.ts'
 import type { Level, PracticePlan, Settings } from './lib/types.ts'
 import { Capture } from './screens/Capture.tsx'
 import { Drills } from './screens/Drills.tsx'
@@ -43,13 +43,29 @@ export function App() {
     const current = settings
     const ready = plan.dueReviews + plan.newAvailable
     const label = plan.nextLabel
-    applySignals(current, ready, label)
+    const cardId = plan.nextId
+    applySignals(current, ready, label, cardId)
     function onVisibility() {
-      notifyIfHidden(current, ready, label)
+      notifyIfHidden(current, ready, label, cardId)
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [settings, plan])
+
+  useEffect(() => {
+    if (!ready || !settings) return
+    function openNudge() {
+      if (document.visibilityState === 'hidden') return
+      const id = localStorage.getItem(NUDGE_CARD_KEY)
+      if (!id) return
+      setFocus([id])
+      setView('review')
+      window.setTimeout(() => localStorage.removeItem(NUDGE_CARD_KEY), 0)
+    }
+    openNudge()
+    document.addEventListener('visibilitychange', openNudge)
+    return () => document.removeEventListener('visibilitychange', openNudge)
+  }, [ready, settings])
 
   useEffect(() => {
     let cancelled = false

@@ -21,7 +21,7 @@ export function planPractice(input: {
   dailyNewLimit: number
   topics?: readonly TopicId[]
   sessionSize?: number
-}): Omit<PracticePlan, 'remembered' | 'struggling' | 'weakIds' | 'weak' | 'days' | 'collections' | 'streak' | 'weekReviews' | 'weekRecalled' | 'suggestion' | 'nextLabel'> {
+}): Omit<PracticePlan, 'remembered' | 'struggling' | 'weakIds' | 'weak' | 'days' | 'collections' | 'streak' | 'weekReviews' | 'weekRecalled' | 'suggestion' | 'nextLabel' | 'nextId'> {
   const selected = new Set(input.selected)
   const topics = input.topics ?? []
   const cards = input.cards.filter(

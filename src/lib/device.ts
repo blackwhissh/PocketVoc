@@ -2,6 +2,7 @@ import { localDayKey } from './settings.ts'
 import type { Settings } from './types.ts'
 
 const REMINDED_KEY = 'pocketvoc-reminded-on'
+export const NUDGE_CARD_KEY = 'pocketvoc-nudge-card'
 let reminderTimer = 0
 
 interface BadgeNavigator {
@@ -54,7 +55,14 @@ export function reminderBody(ready: number, label?: string | null): string {
   return ready === 1 ? '1 German card is waiting.' : `${ready} German cards are waiting.`
 }
 
-export function applySignals(settings: Settings, ready: number, label?: string | null): void {
+export function readNudgeCard(storage: Pick<Storage, 'getItem' | 'removeItem'>): string | null {
+  const id = storage.getItem(NUDGE_CARD_KEY)
+  if (!id) return null
+  storage.removeItem(NUDGE_CARD_KEY)
+  return id
+}
+
+export function applySignals(settings: Settings, ready: number, label?: string | null, cardId?: string | null): void {
   window.clearTimeout(reminderTimer)
   reminderTimer = 0
   void updateBadge(ready)
@@ -63,22 +71,22 @@ export function applySignals(settings: Settings, ready: number, label?: string |
   if (delay === 0) return
   reminderTimer = window.setTimeout(() => {
     if (document.visibilityState === 'visible') return
-    notifyReady(ready, label)
+    notifyReady(ready, label, cardId)
   }, delay)
 }
 
-export function notifyIfHidden(settings: Settings, ready: number, label?: string | null): void {
+export function notifyIfHidden(settings: Settings, ready: number, label?: string | null, cardId?: string | null): void {
   if (document.visibilityState !== 'hidden') return
   if (!canRemind(settings, ready)) return
   if (delayUntilHour(settings.reminderHour) !== 0) return
-  notifyReady(ready, label)
+  notifyReady(ready, label, cardId)
 }
 
 function canRemind(settings: Settings, ready: number): boolean {
   return settings.reminders && ready > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted'
 }
 
-function notifyReady(ready: number, label?: string | null): void {
+function notifyReady(ready: number, label?: string | null, cardId?: string | null): void {
   const today = localDayKey(new Date())
   if (localStorage.getItem(REMINDED_KEY) === today) return
   try {
@@ -87,6 +95,7 @@ function notifyReady(ready: number, label?: string | null): void {
       tag: 'pocketvoc-due',
       lang: 'en',
     })
+    if (cardId) localStorage.setItem(NUDGE_CARD_KEY, cardId)
     notification.onclick = () => {
       window.focus()
       notification.close()

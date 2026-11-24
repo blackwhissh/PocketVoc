@@ -165,6 +165,7 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
       days: lastSevenDays(reviewedAt, now),
       collections,
       nextLabel: practice.sessionIds[0] ? (labels.get(practice.sessionIds[0]) ?? null) : null,
+      nextId: practice.sessionIds[0] ?? null,
       suggestion: suggestTopic(
         cards.flatMap((card) => {
           const word = byId.get(baseWordId(card.wordId))

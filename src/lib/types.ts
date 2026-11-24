@@ -154,6 +154,7 @@ export interface PracticePlan {
   weekReviews: number
   weekRecalled: number
   nextLabel: string | null
+  nextId: string | null
   suggestion: TopicId | null
 }
 

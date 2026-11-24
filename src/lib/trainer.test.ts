@@ -4,7 +4,7 @@ import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { PACKS, wordsMissingFromPack } from './packs.ts'
 import { articleWords, levelReadout, levelSample, patternWords, suggestedLevels } from './drills.ts'
 import { LATER_NOTES } from './later.ts'
-import { reminderBody } from './device.ts'
+import { NUDGE_CARD_KEY, readNudgeCard, reminderBody } from './device.ts'
 import { compoundFor, ipaFor } from './shape.ts'
 import { parseTable } from './table.ts'
 import { clozeSentence, splitSentence } from './sentence.ts'
@@ -413,6 +413,15 @@ describe('drills', () => {
     expect(suggestedLevels([{ level: 'A1', known: false }])).toEqual(['A1'])
     expect(reminderBody(4, 'das Haus')).toBe('das Haus is waiting.')
     expect(reminderBody(4, null)).toBe('4 German cards are waiting.')
+    const memory = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      removeItem: (key: string) => memory.delete(key),
+    }
+    expect(readNudgeCard(storage)).toBeNull()
+    memory.set(NUDGE_CARD_KEY, 'haus')
+    expect(readNudgeCard(storage)).toBe('haus')
+    expect(readNudgeCard(storage)).toBeNull()
   })
 })
 
