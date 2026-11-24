@@ -49,7 +49,12 @@ export async function requestReminderPermission(): Promise<'granted' | 'denied' 
   return result === 'granted' ? 'granted' : 'denied'
 }
 
-export function applySignals(settings: Settings, ready: number): void {
+export function reminderBody(ready: number, label?: string | null): string {
+  if (label) return `${label} is waiting.`
+  return ready === 1 ? '1 German card is waiting.' : `${ready} German cards are waiting.`
+}
+
+export function applySignals(settings: Settings, ready: number, label?: string | null): void {
   window.clearTimeout(reminderTimer)
   reminderTimer = 0
   void updateBadge(ready)
@@ -58,27 +63,27 @@ export function applySignals(settings: Settings, ready: number): void {
   if (delay === 0) return
   reminderTimer = window.setTimeout(() => {
     if (document.visibilityState === 'visible') return
-    notifyReady(ready)
+    notifyReady(ready, label)
   }, delay)
 }
 
-export function notifyIfHidden(settings: Settings, ready: number): void {
+export function notifyIfHidden(settings: Settings, ready: number, label?: string | null): void {
   if (document.visibilityState !== 'hidden') return
   if (!canRemind(settings, ready)) return
   if (delayUntilHour(settings.reminderHour) !== 0) return
-  notifyReady(ready)
+  notifyReady(ready, label)
 }
 
 function canRemind(settings: Settings, ready: number): boolean {
   return settings.reminders && ready > 0 && typeof Notification !== 'undefined' && Notification.permission === 'granted'
 }
 
-function notifyReady(ready: number): void {
+function notifyReady(ready: number, label?: string | null): void {
   const today = localDayKey(new Date())
   if (localStorage.getItem(REMINDED_KEY) === today) return
   try {
     const notification = new Notification('Pocket', {
-      body: ready === 1 ? '1 German card is waiting.' : `${ready} German cards are waiting.`,
+      body: reminderBody(ready, label),
       tag: 'pocketvoc-due',
       lang: 'en',
     })

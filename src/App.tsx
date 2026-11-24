@@ -3,6 +3,8 @@ import { defaultSettings, getSettings, loadPlan, saveSettings, seedIfNeeded } fr
 import { applySignals, notifyIfHidden } from './lib/device.ts'
 import type { Level, PracticePlan, Settings } from './lib/types.ts'
 import { Capture } from './screens/Capture.tsx'
+import { Drills } from './screens/Drills.tsx'
+import { Grammar } from './screens/Grammar.tsx'
 import { Home } from './screens/Home.tsx'
 import { Packs } from './screens/Packs.tsx'
 import { Review } from './screens/Review.tsx'
@@ -11,7 +13,7 @@ import { Weak } from './screens/Weak.tsx'
 import { Welcome } from './screens/Welcome.tsx'
 import { Words } from './screens/Words.tsx'
 
-type View = 'home' | 'review' | 'words' | 'settings' | 'weak' | 'capture' | 'packs'
+type View = 'home' | 'review' | 'words' | 'settings' | 'weak' | 'capture' | 'packs' | 'drills' | 'grammar'
 
 async function keepStorage() {
   try {
@@ -40,9 +42,10 @@ export function App() {
     if (!settings || !plan) return
     const current = settings
     const ready = plan.dueReviews + plan.newAvailable
-    applySignals(current, ready)
+    const label = plan.nextLabel
+    applySignals(current, ready, label)
     function onVisibility() {
-      notifyIfHidden(current, ready)
+      notifyIfHidden(current, ready, label)
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
@@ -104,6 +107,8 @@ export function App() {
           onOpenSettings={() => setView('settings')}
           onCapture={() => setView('capture')}
           onPacks={() => setView('packs')}
+          onDrills={() => setView('drills')}
+          onGrammar={() => setView('grammar')}
           onWeak={() => setView('weak')}
           onSettings={changeSettings}
         />
@@ -125,6 +130,8 @@ export function App() {
           }}
         />
       )}
+      {ready && settings && view === 'drills' && <Drills settings={settings} onBack={() => setView('home')} />}
+      {ready && settings && view === 'grammar' && <Grammar onBack={() => setView('home')} />}
       {ready && settings && view === 'settings' && (
         <SettingsScreen
           settings={settings}

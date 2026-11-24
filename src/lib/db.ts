@@ -144,25 +144,27 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
     settings.levels,
     settings.topics,
   )
+  const practice = planPractice({
+    cards: deck,
+    selected: settings.levels,
+    now: now.getTime(),
+    introducedToday: introduced,
+    practicedToday,
+    dailyNewLimit: settings.dailyNewLimit,
+    topics: settings.topics,
+    sessionSize: settings.sessionSize,
+  })
   return {
     settings,
     plan: {
-      ...planPractice({
-        cards: deck,
-        selected: settings.levels,
-        now: now.getTime(),
-        introducedToday: introduced,
-        practicedToday,
-        dailyNewLimit: settings.dailyNewLimit,
-        topics: settings.topics,
-        sessionSize: settings.sessionSize,
-      }),
+      ...practice,
       ...progress,
       streak: practiceStreak(reviewedAt, now),
       weekReviews: weekReviewCount(reviewedAt, now),
       weekRecalled: weekRecall(logs, now).recalled,
       days: lastSevenDays(reviewedAt, now),
       collections,
+      nextLabel: practice.sessionIds[0] ? (labels.get(practice.sessionIds[0]) ?? null) : null,
       suggestion: suggestTopic(
         cards.flatMap((card) => {
           const word = byId.get(baseWordId(card.wordId))

@@ -153,6 +153,7 @@ export interface PracticePlan {
   streak: number
   weekReviews: number
   weekRecalled: number
+  nextLabel: string | null
   suggestion: TopicId | null
 }
 

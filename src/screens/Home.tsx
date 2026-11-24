@@ -11,6 +11,8 @@ export function Home({
   onOpenSettings,
   onCapture,
   onPacks,
+  onDrills,
+  onGrammar,
   onWeak,
   onSettings,
 }: {
@@ -22,6 +24,8 @@ export function Home({
   onOpenSettings: () => void
   onCapture: () => void
   onPacks: () => void
+  onDrills: () => void
+  onGrammar: () => void
   onWeak: () => void
   onSettings: (settings: Settings) => Promise<void>
 }) {
@@ -106,6 +110,12 @@ export function Home({
       </button>
       <button type="button" className="ghost" onClick={onPacks}>
         Add a pack
+      </button>
+      <button type="button" className="ghost" onClick={onDrills}>
+        Drills
+      </button>
+      <button type="button" className="ghost" onClick={onGrammar}>
+        Grammar
       </button>
 
       <div className="goal">

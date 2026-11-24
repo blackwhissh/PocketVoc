@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { PACKS, wordsMissingFromPack } from './packs.ts'
+import { articleWords, levelReadout, levelSample, patternWords } from './drills.ts'
+import { reminderBody } from './device.ts'
 import { compoundFor, ipaFor } from './shape.ts'
 import { parseTable } from './table.ts'
 import { clozeSentence, splitSentence } from './sentence.ts'
@@ -386,6 +388,21 @@ describe('sound and shape', () => {
     expect(ipaFor({ german: 'Fenster' })).toBeUndefined()
     expect(compoundFor({ german: 'Bahnhof' })).toBe('Bahn + Hof')
     expect(compoundFor({ german: 'Haus' })).toBeUndefined()
+  })
+})
+
+describe('drills', () => {
+  it('keeps article and pattern rounds off the schedule and names one waiting card', () => {
+    const nouns = [
+      { id: 'a', german: 'Haus', level: 'A1' as const, wordType: 'noun' as const, translations: ['house'], tags: [], article: 'das' as const },
+      { id: 'b', german: 'gehen', level: 'A1' as const, wordType: 'verb' as const, translations: ['go'], tags: [], pattern: 'nach Hause gehen' },
+    ]
+    expect(articleWords(nouns).map((word) => word.german)).toEqual(['Haus'])
+    expect(patternWords(nouns).map((word) => word.german)).toEqual(['gehen'])
+    expect(levelSample(nouns, 2)).toHaveLength(2)
+    expect(levelReadout(3, 4)).toContain('not a placement certificate')
+    expect(reminderBody(4, 'das Haus')).toBe('das Haus is waiting.')
+    expect(reminderBody(4, null)).toBe('4 German cards are waiting.')
   })
 })
 
