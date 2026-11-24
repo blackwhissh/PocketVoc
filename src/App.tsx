@@ -4,13 +4,14 @@ import { applySignals, notifyIfHidden } from './lib/device.ts'
 import type { Level, PracticePlan, Settings } from './lib/types.ts'
 import { Capture } from './screens/Capture.tsx'
 import { Home } from './screens/Home.tsx'
+import { Packs } from './screens/Packs.tsx'
 import { Review } from './screens/Review.tsx'
 import { Settings as SettingsScreen } from './screens/Settings.tsx'
 import { Weak } from './screens/Weak.tsx'
 import { Welcome } from './screens/Welcome.tsx'
 import { Words } from './screens/Words.tsx'
 
-type View = 'home' | 'review' | 'words' | 'settings' | 'weak' | 'capture'
+type View = 'home' | 'review' | 'words' | 'settings' | 'weak' | 'capture' | 'packs'
 
 async function keepStorage() {
   try {
@@ -102,8 +103,17 @@ export function App() {
           onWords={() => setView('words')}
           onOpenSettings={() => setView('settings')}
           onCapture={() => setView('capture')}
+          onPacks={() => setView('packs')}
           onWeak={() => setView('weak')}
           onSettings={changeSettings}
+        />
+      )}
+      {ready && settings && view === 'packs' && (
+        <Packs
+          onBack={async () => {
+            await refresh()
+            setView('home')
+          }}
         />
       )}
       {ready && settings && view === 'capture' && (

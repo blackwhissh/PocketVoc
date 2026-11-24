@@ -698,6 +698,17 @@ textarea {
   resize: vertical;
 }
 
+.pack {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pack h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
 .capture-photo {
   width: 100%;
   border-radius: 18px;

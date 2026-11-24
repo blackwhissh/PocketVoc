@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import { baseWordId, enCardId, includeInDirection, missingEnWordIds } from './cards.ts'
 import { germanKey, headword, startOfLocalDay } from './format.ts'
 import { parseImport } from './import.ts'
+import { packById, wordsMissingFromPack } from './packs.ts'
 import { summarizeProgress } from './practice.ts'
 import { planPractice, type DeckCard } from './queue.ts'
 import { emptyCard, storedFromCard } from './scheduler.ts'
@@ -297,6 +298,29 @@ export async function addCapturedWords(
 
 export async function loadCapture(id: string): Promise<CaptureRecord | undefined> {
   return db.captures.get(id)
+}
+
+export async function addPack(packId: string, now = new Date()): Promise<{ added: number }> {
+  const pack = packById(packId)
+  if (!pack) throw new Error('That pack is not on this phone.')
+  const existing = new Set((await db.words.toCollection().primaryKeys()).map(String))
+  const missing = wordsMissingFromPack(pack, existing)
+  if (missing.length === 0) return { added: 0 }
+  const settings = await getSettings()
+  const cards = missing.flatMap((word) => {
+    const primary = {
+      ...storedFromCard(word.id, emptyCard(now)),
+      ...(settings?.direction === 'mixed' ? { side: 'de' as const } : {}),
+    }
+    return settings?.direction === 'mixed'
+      ? [primary, { ...storedFromCard(enCardId(word.id), emptyCard(now)), side: 'en' as const }]
+      : [primary]
+  })
+  await db.transaction('rw', db.words, db.cards, async () => {
+    await db.words.bulkAdd(missing)
+    await db.cards.bulkAdd(cards)
+  })
+  return { added: missing.length }
 }
 
 export async function updateWord(word: Word): Promise<void> {

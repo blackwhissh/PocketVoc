@@ -31,7 +31,7 @@ Open the local address Vite prints. The app is a PWA: on iPhone, share the page 
 1. **Checks on the card.** Article, plural, pattern, and the missed-word summary. Done.
 2. **A quieter Today.** Settings live on their own screen. Today shows the last seven days, a short weak-word list, and a link to the full list. Memory can be Fewer, Balanced, or More. A word can be retagged, and one word’s schedule can be reset. Choosing Both gives every word a separate German card and English card.
 3. **Sentences you saw.** Paste a German sentence or photograph it. Split the words, confirm the English, and keep the photo. A saved word can be reviewed inside that sentence with one word hidden.
-4. **Packs.** Offline packs of about 25 words, a grammar set, and optional exam-style lists.
+4. **Packs.** Café, Grammar, and an original exam-style starter can be added in one tap. Words already on the phone are skipped. The exam pack is not an official Goethe, telc, or TestDaF list.
 5. **Bring words in.** Dictionary lookup, spreadsheet and Anki import, voice search, and collections.
 6. **Sound and shape.** IPA when it is known, your own recording, a picture, a compound split, and a second example.
 7. **Drills.** An article round, a verb-pattern round, a notification that shows one card, a level check, and short grammar pages.

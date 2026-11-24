@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
+import { PACKS, wordsMissingFromPack } from './packs.ts'
 import { clozeSentence, splitSentence } from './sentence.ts'
+import { SEED_WORDS } from './vocab.ts'
 import { includeInDirection, missingEnWordIds } from './cards.ts'
 import { formatGap, germanKey, seedId } from './format.ts'
 import { parseImport } from './import.ts'
@@ -344,6 +346,19 @@ describe('sentences', () => {
       { german: 'liegt' },
     ])
     expect(clozeSentence('Der Apfel ist süß.', 'Apfel')).toBe('Der ____ ist süß.')
+  })
+})
+
+describe('packs', () => {
+  it('adds words that are not already in the built-in deck', () => {
+    const seed = new Set(SEED_WORDS.map((word) => word.id))
+    for (const pack of PACKS) {
+      expect(pack.words.length).toBeGreaterThanOrEqual(20)
+      expect(new Set(pack.words.map((word) => word.id)).size).toBe(pack.words.length)
+      const clash = pack.words.filter((word) => seed.has(word.id)).map((word) => word.german)
+      expect(clash).toEqual([])
+      expect(wordsMissingFromPack(pack, seed)).toHaveLength(pack.words.length)
+    }
   })
 })
 
