@@ -29,6 +29,9 @@ export interface Word {
   pattern?: string
   tags: string[]
   example?: Example
+  example2?: Example
+  ipa?: string
+  compound?: string
   captureId?: string
   cloze?: boolean
   collection?: string
@@ -98,6 +101,12 @@ export interface Struggle {
   wordId: string
   label: string
   lapses: number
+}
+
+export interface WordClip {
+  wordId: string
+  audio?: Blob
+  image?: Blob
 }
 
 export interface CaptureRecord {

@@ -33,7 +33,7 @@ Open the local address Vite prints. The app is a PWA: on iPhone, share the page 
 3. **Sentences you saw.** Paste a German sentence or photograph it. Split the words, confirm the English, and keep the photo. A saved word can be reviewed inside that sentence with one word hidden.
 4. **Packs.** Café, Grammar, and an original exam-style starter can be added in one tap. Words already on the phone are skipped. The exam pack is not an official Goethe, telc, or TestDaF list.
 5. **Bring words in.** Look up a word when you are online. Import a spreadsheet or Anki plain text as well as JSON. Hear a word into the form. Put words in a collection and practice that collection from Settings.
-6. **Sound and shape.** IPA when it is known, your own recording, a picture, a compound split, and a second example.
+6. **Sound and shape.** A pronunciation appears when it is known, or when you type one. You can add a second example, split a known compound, attach a picture, and keep your own recording. Unknown pronunciations stay blank.
 7. **Drills.** An article round, a verb-pattern round, a notification that shows one card, a level check, and short grammar pages.
 8. **Other devices.** The Apple Watch app needs a Mac to build. Sync and generated examples wait on a server and an API key. Generated text, if it is added, stays marked as generated.
 

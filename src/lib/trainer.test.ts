@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { PACKS, wordsMissingFromPack } from './packs.ts'
+import { compoundFor, ipaFor } from './shape.ts'
 import { parseTable } from './table.ts'
 import { clozeSentence, splitSentence } from './sentence.ts'
 import { SEED_WORDS } from './vocab.ts'
@@ -375,6 +376,16 @@ describe('bringing words in', () => {
   it('keeps an empty collection until one is chosen', () => {
     expect(withDefaults({ levels: ['A1'] }).collection).toBe('')
     expect(withDefaults({ levels: ['A1'], collection: ' Café ' }).collection).toBe('Café')
+  })
+})
+
+describe('sound and shape', () => {
+  it('shows IPA and compound parts only when they are known', () => {
+    expect(ipaFor({ german: 'Haus' })).toBe('haʊs')
+    expect(ipaFor({ german: 'Haus', ipa: 'haʊs' })).toBe('haʊs')
+    expect(ipaFor({ german: 'Fenster' })).toBeUndefined()
+    expect(compoundFor({ german: 'Bahnhof' })).toBe('Bahn + Hof')
+    expect(compoundFor({ german: 'Haus' })).toBeUndefined()
   })
 })
 

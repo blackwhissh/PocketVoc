@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { addWord, deleteWord, exportBackup, importBackup, listWords, resetCard, resetScheduling, updateWord } from '../lib/db.ts'
+import { addWord, deleteWord, exportBackup, importBackup, listWords, resetCard, resetScheduling, saveClip, updateWord } from '../lib/db.ts'
 import { germanKey, headword } from '../lib/format.ts'
 import { listenOnce, lookupTranslation, parseTable } from '../lib/table.ts'
 import { LEVELS, TOPICS, WORD_TYPES, type Article, type Level, type TopicId, type Word, type WordType } from '../lib/types.ts'
@@ -14,6 +14,10 @@ const emptyForm = {
   pattern: '',
   sentence: '',
   sentenceEn: '',
+  sentence2: '',
+  sentence2En: '',
+  ipa: '',
+  compound: '',
   topics: ['mine'] as TopicId[],
   collection: '',
 }
@@ -32,6 +36,11 @@ export function Words({
   const [saved, setSaved] = useState<{ id: string; label: string } | null>(null)
   const [editing, setEditing] = useState<Word | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [clipNote, setClipNote] = useState<string | null>(null)
+  const [pendingImage, setPendingImage] = useState<Blob | null>(null)
+  const [pendingAudio, setPendingAudio] = useState<Blob | null>(null)
+  const [recording, setRecording] = useState(false)
+  const recorderRef = useRef<MediaRecorder | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
   async function reload() {
@@ -73,6 +82,10 @@ export function Words({
       pattern: word.pattern ?? '',
       sentence: word.example?.sentence ?? '',
       sentenceEn: word.example?.translation ?? '',
+      sentence2: word.example2?.sentence ?? '',
+      sentence2En: word.example2?.translation ?? '',
+      ipa: word.ipa ?? '',
+      compound: word.compound ?? '',
       topics: TOPICS.filter((topic) => topic.tags.some((tag) => word.tags.includes(tag))).map((topic) => topic.id),
       collection: word.collection ?? '',
     })
@@ -113,6 +126,11 @@ export function Words({
       ...(form.sentence.trim()
         ? { example: { sentence: form.sentence.trim(), translation: form.sentenceEn.trim() } }
         : {}),
+      ...(form.sentence2.trim()
+        ? { example2: { sentence: form.sentence2.trim(), translation: form.sentence2En.trim() } }
+        : {}),
+      ...(form.ipa.trim() ? { ipa: form.ipa.trim() } : {}),
+      ...(form.compound.trim() ? { compound: form.compound.trim() } : {}),
       ...(form.collection.trim() ? { collection: form.collection.trim() } : {}),
     }
     try {
@@ -123,6 +141,14 @@ export function Words({
         await addWord(word)
         setSaved({ id: word.id, label: headword(word) })
       }
+      if (pendingImage || pendingAudio) {
+        await saveClip(word.id, {
+          ...(pendingImage ? { image: pendingImage } : {}),
+          ...(pendingAudio ? { audio: pendingAudio } : {}),
+        })
+      }
+      setPendingImage(null)
+      setPendingAudio(null)
       setEditing(null)
       setForm(emptyForm)
       await reload()
@@ -181,6 +207,39 @@ export function Words({
       setForm(intoGerman ? { ...form, translation: heard } : { ...form, german: heard })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The microphone did not hear a word.')
+    }
+  }
+
+  async function onRecord() {
+    setError(null)
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      recorderRef.current.stop()
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setError('This browser cannot record audio.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      const chunks: Blob[] = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data)
+      }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        setPendingAudio(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }))
+        setClipNote('Recording ready. Save the word to keep it.')
+        setRecording(false)
+        recorderRef.current = null
+      }
+      recorderRef.current = recorder
+      recorder.start()
+      setRecording(true)
+      setClipNote('Recording. Tap Stop recording when you are done.')
+    } catch {
+      setError('The microphone could not start.')
     }
   }
 
@@ -354,6 +413,58 @@ export function Words({
             onChange={(event) => setForm({ ...form, sentenceEn: event.target.value })}
           />
         </label>
+        <label>
+          Second example
+          <input
+            value={form.sentence2}
+            onChange={(event) => setForm({ ...form, sentence2: event.target.value })}
+          />
+        </label>
+        <label>
+          Second example in English
+          <input
+            value={form.sentence2En}
+            onChange={(event) => setForm({ ...form, sentence2En: event.target.value })}
+          />
+        </label>
+        <label>
+          Pronunciation
+          <input
+            value={form.ipa}
+            onChange={(event) => setForm({ ...form, ipa: event.target.value })}
+            placeholder="Only if you know the IPA"
+            autoCapitalize="off"
+          />
+        </label>
+        <label>
+          Compound
+          <input
+            value={form.compound}
+            onChange={(event) => setForm({ ...form, compound: event.target.value })}
+            placeholder="Bahn + Hof"
+          />
+        </label>
+        <div className="row-actions">
+          <label className="ghost file">
+            Picture
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) {
+                  setPendingImage(file)
+                  setClipNote('Picture ready. Save the word to keep it.')
+                }
+              }}
+            />
+          </label>
+          <button type="button" className="ghost" onClick={() => void onRecord()}>
+            {recording ? 'Stop recording' : 'Record'}
+          </button>
+        </div>
+        {clipNote && <p className="quiet">{clipNote}</p>}
         {error && <p className="error">{error}</p>}
         {message && <p className="note">{message}</p>}
         {saved && (

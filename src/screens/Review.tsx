@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { answersMatch, checkCorrection, checkExpected, promptForCheck, wordChecks } from '../lib/checks.ts'
 import { reviewSide } from '../lib/cards.ts'
-import { applyReview, loadCapture, loadPlan, loadWord, revertReview } from '../lib/db.ts'
+import { applyReview, loadCapture, loadClip, loadPlan, loadWord, revertReview } from '../lib/db.ts'
 import { speakGerman, stopSpeech } from '../lib/device.ts'
 import { formatGap, headword, typeLabel } from '../lib/format.ts'
 import { germanToSpeak, promptText, type PromptSide } from '../lib/practice.ts'
 import { previewRatings, ratingLabel, RATING_ORDER, shouldRequeue, toCardInput } from '../lib/scheduler.ts'
+import { compoundFor, ipaFor } from '../lib/shape.ts'
 import { queueAfterUndo } from '../lib/undo.ts'
-import type { Settings, StoredCard, Word } from '../lib/types.ts'
+import type { Settings, StoredCard, Word, WordClip } from '../lib/types.ts'
 import type { Grade, RecordLog } from 'ts-fsrs'
 import { Rating } from 'ts-fsrs'
 
@@ -436,6 +437,47 @@ function CapturePhoto({ id }: { id: string }) {
   return <img className="capture-photo" src={url} alt="" />
 }
 
+function ClipBits({ wordId }: { wordId: string }) {
+  const [clip, setClip] = useState<WordClip | null>(null)
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    let current: string | null = null
+    void loadClip(wordId).then((found) => {
+      if (!live) return
+      setClip(found ?? null)
+      if (found?.image) {
+        current = URL.createObjectURL(found.image)
+        setImageUrl(current)
+      }
+    })
+    return () => {
+      live = false
+      if (current) URL.revokeObjectURL(current)
+    }
+  }, [wordId])
+  if (!clip?.image && !clip?.audio) return null
+  return (
+    <div>
+      {imageUrl && <img className="capture-photo" src={imageUrl} alt="" />}
+      {clip.audio && (
+        <button
+          type="button"
+          className="speak"
+          onClick={() => {
+            const url = URL.createObjectURL(clip.audio as Blob)
+            const audio = new Audio(url)
+            audio.onended = () => URL.revokeObjectURL(url)
+            void audio.play()
+          }}
+        >
+          Play your recording
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Answer({
   word,
   side,
@@ -466,12 +508,29 @@ function Answer({
           <span>Pattern</span> {word.pattern}
         </p>
       )}
+      {ipaFor(word) && (
+        <p className="detail">
+          <span>Pronunciation</span> {ipaFor(word)}
+        </p>
+      )}
+      {compoundFor(word) && (
+        <p className="detail">
+          <span>Parts</span> {compoundFor(word)}
+        </p>
+      )}
       {word.example && (
         <figure>
           <blockquote>{word.example.sentence}</blockquote>
           {word.example.translation && <figcaption>{word.example.translation}</figcaption>}
         </figure>
       )}
+      {word.example2 && (
+        <figure>
+          <blockquote>{word.example2.sentence}</blockquote>
+          {word.example2.translation && <figcaption>{word.example2.translation}</figcaption>}
+        </figure>
+      )}
+      <ClipBits wordId={word.id} />
       {speech && (
         <button type="button" className="speak" onClick={onSpeak}>
           Hear it

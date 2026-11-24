@@ -10,7 +10,7 @@ import { withDefaults } from './settings.ts'
 import { practiceStreak, suggestTopic, lastSevenDays, weekRecall, weekReviewCount } from './stats.ts'
 import type { Card, Grade } from 'ts-fsrs'
 import { State } from 'ts-fsrs'
-import type { Level, PracticePlan, ReviewLogRecord, Settings, StoredCard, Word, CaptureRecord } from './types.ts'
+import type { Level, PracticePlan, ReviewLogRecord, Settings, StoredCard, Word, CaptureRecord, WordClip } from './types.ts'
 import { SETTINGS_ID } from './types.ts'
 import { SEED_WORDS } from './vocab.ts'
 
@@ -20,6 +20,7 @@ interface PocketTables {
   logs: EntityTable<ReviewLogRecord, 'id'>
   settings: EntityTable<Settings, 'id'>
   captures: EntityTable<CaptureRecord, 'id'>
+  clips: EntityTable<WordClip, 'wordId'>
 }
 
 export const db = new Dexie('pocketvoc') as Dexie & PocketTables
@@ -37,6 +38,15 @@ db.version(2).stores({
   logs: 'id, wordId, reviewedAt, previousState',
   settings: 'id',
   captures: 'id',
+})
+
+db.version(3).stores({
+  words: 'id, level, german',
+  cards: 'wordId, due, state',
+  logs: 'id, wordId, reviewedAt, previousState',
+  settings: 'id',
+  captures: 'id',
+  clips: 'wordId',
 })
 
 export async function seedIfNeeded(now = new Date()): Promise<void> {
@@ -347,11 +357,22 @@ export async function updateWord(word: Word): Promise<void> {
 export async function deleteWord(id: string): Promise<void> {
   const base = baseWordId(id)
   const cardIds = [base, enCardId(base)]
-  await db.transaction('rw', db.words, db.cards, db.logs, async () => {
+  await db.transaction('rw', db.words, db.cards, db.logs, db.clips, async () => {
     await db.words.delete(base)
     await db.cards.bulkDelete(cardIds)
     await db.logs.where('wordId').anyOf(cardIds).delete()
+    await db.clips.delete(base)
   })
+}
+
+export async function loadClip(wordId: string): Promise<WordClip | undefined> {
+  return db.clips.get(baseWordId(wordId))
+}
+
+export async function saveClip(wordId: string, patch: { audio?: Blob; image?: Blob }): Promise<void> {
+  const id = baseWordId(wordId)
+  const current = await db.clips.get(id)
+  await db.clips.put({ wordId: id, audio: current?.audio, image: current?.image, ...patch })
 }
 
 export async function exportBackup(): Promise<string> {

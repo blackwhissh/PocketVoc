@@ -64,6 +64,16 @@ function asWord(value: unknown): Word | null {
     ...(typeof value.plural === 'string' && value.plural.trim() !== '' ? { plural: value.plural.trim() } : {}),
     ...(typeof value.pattern === 'string' && value.pattern.trim() !== '' ? { pattern: value.pattern.trim() } : {}),
     ...(example && example.sentence !== '' ? { example } : {}),
+    ...(typeof value.example2 === 'object' && value.example2 !== null && !Array.isArray(value.example2)
+      ? (() => {
+          const second = value.example2 as Record<string, unknown>
+          const sentence = typeof second.sentence === 'string' ? second.sentence.trim() : ''
+          const translation = typeof second.translation === 'string' ? second.translation.trim() : ''
+          return sentence ? { example2: { sentence, translation } } : {}
+        })()
+      : {}),
+    ...(typeof value.ipa === 'string' && value.ipa.trim() !== '' ? { ipa: value.ipa.trim() } : {}),
+    ...(typeof value.compound === 'string' && value.compound.trim() !== '' ? { compound: value.compound.trim() } : {}),
     ...(typeof value.collection === 'string' && value.collection.trim() !== ''
       ? { collection: value.collection.trim() }
       : {}),
