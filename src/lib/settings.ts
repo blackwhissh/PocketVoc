@@ -50,6 +50,7 @@ export function withDefaults(
     topics?: readonly string[]
     sessionSize?: number
     retention?: number
+    collection?: string
   },
 ): Settings {
   const levels = (input?.levels ?? []).filter((level): level is Level =>
@@ -67,6 +68,7 @@ export function withDefaults(
     topics: cleanTopics(input?.topics),
     sessionSize: sessionSizeOf(input?.sessionSize),
     retention: retentionOf(input?.retention),
+    collection: input?.collection?.trim() ?? '',
   }
 }
 

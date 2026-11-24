@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
 import { PACKS, wordsMissingFromPack } from './packs.ts'
+import { parseTable } from './table.ts'
 import { clozeSentence, splitSentence } from './sentence.ts'
 import { SEED_WORDS } from './vocab.ts'
 import { includeInDirection, missingEnWordIds } from './cards.ts'
@@ -359,6 +360,21 @@ describe('packs', () => {
       expect(clash).toEqual([])
       expect(wordsMissingFromPack(pack, seed)).toHaveLength(pack.words.length)
     }
+  })
+})
+
+describe('bringing words in', () => {
+  it('reads a spreadsheet and an Anki text file', () => {
+    expect(parseTable('german,translation,level\nApfel,apple,A1')).toEqual([
+      { german: 'Apfel', translation: 'apple', level: 'A1' },
+    ])
+    expect(parseTable('#separator:tab\nfront\tback\nHaus\thouse')).toEqual([{ german: 'Haus', translation: 'house' }])
+    expect(parseTable('')).toEqual([])
+  })
+
+  it('keeps an empty collection until one is chosen', () => {
+    expect(withDefaults({ levels: ['A1'] }).collection).toBe('')
+    expect(withDefaults({ levels: ['A1'], collection: ' Café ' }).collection).toBe('Café')
   })
 })
 

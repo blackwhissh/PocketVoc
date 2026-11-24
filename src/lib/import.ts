@@ -64,6 +64,9 @@ function asWord(value: unknown): Word | null {
     ...(typeof value.plural === 'string' && value.plural.trim() !== '' ? { plural: value.plural.trim() } : {}),
     ...(typeof value.pattern === 'string' && value.pattern.trim() !== '' ? { pattern: value.pattern.trim() } : {}),
     ...(example && example.sentence !== '' ? { example } : {}),
+    ...(typeof value.collection === 'string' && value.collection.trim() !== ''
+      ? { collection: value.collection.trim() }
+      : {}),
   }
 }
 
@@ -123,6 +126,7 @@ function asSettings(value: unknown): Settings | undefined {
       : {}),
     ...(typeof value.sessionSize === 'number' ? { sessionSize: value.sessionSize } : {}),
     ...(typeof value.retention === 'number' ? { retention: value.retention } : {}),
+    ...(typeof value.collection === 'string' ? { collection: value.collection } : {}),
   })
 }
 

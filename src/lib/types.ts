@@ -31,6 +31,7 @@ export interface Word {
   example?: Example
   captureId?: string
   cloze?: boolean
+  collection?: string
 }
 
 export const RETENTIONS = [80, 90, 95] as const
@@ -123,6 +124,7 @@ export interface Settings {
   topics: TopicId[]
   sessionSize: SessionSize
   retention: Retention
+  collection: string
 }
 
 export interface PracticePlan {
@@ -138,6 +140,7 @@ export interface PracticePlan {
   weakIds: string[]
   weak: Struggle[]
   days: DayCount[]
+  collections: string[]
   streak: number
   weekReviews: number
   weekRecalled: number

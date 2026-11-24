@@ -20,10 +20,12 @@ import {
 
 export function Settings({
   settings,
+  collections,
   onBack,
   onSettings,
 }: {
   settings: Settings
+  collections: string[]
   onBack: () => void
   onSettings: (settings: Settings) => Promise<void>
 }) {
@@ -183,6 +185,36 @@ export function Settings({
           ))}
         </div>
         <p className="quiet">Fewer means longer gaps. More means the card returns sooner.</p>
+      </fieldset>
+
+      <fieldset className="levels">
+        <legend>Collection</legend>
+        <div className="choices">
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={settings.collection === ''}
+            onClick={() => void onSettings({ ...settings, collection: '' })}
+          >
+            All
+          </button>
+          {collections.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="chip"
+              aria-pressed={settings.collection === name}
+              onClick={() => void onSettings({ ...settings, collection: name })}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <p className="quiet">
+          {collections.length === 0
+            ? 'Name a collection on a word to practice that group alone.'
+            : 'Practice stays inside the collection you pick.'}
+        </p>
       </fieldset>
 
       <div className="stepper">

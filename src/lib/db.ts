@@ -77,7 +77,11 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
   const settings = await getSettings()
   if (!settings) return { settings, plan: null }
   if (settings.direction === 'mixed') await ensureBothDirections(now)
-  const words = await db.words.toArray()
+  const storedWords = await db.words.toArray()
+  const collections = [...new Set(storedWords.flatMap((word) => (word.collection ? [word.collection] : [])))].sort((a, b) =>
+    a.localeCompare(b, 'de'),
+  )
+  const words = settings.collection ? storedWords.filter((word) => word.collection === settings.collection) : storedWords
   const cards = (await db.cards.toArray()).filter((card) => includeInDirection(card, settings.direction))
   const byId = new Map(words.map((word) => [word.id, word]))
   const seedOrder = new Map(SEED_WORDS.map((word, index) => [word.id, index]))
@@ -148,6 +152,7 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
       weekReviews: weekReviewCount(reviewedAt, now),
       weekRecalled: weekRecall(logs, now).recalled,
       days: lastSevenDays(reviewedAt, now),
+      collections,
       suggestion: suggestTopic(
         cards.flatMap((card) => {
           const word = byId.get(baseWordId(card.wordId))

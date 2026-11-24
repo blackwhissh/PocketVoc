@@ -126,7 +126,12 @@ export function App() {
         />
       )}
       {ready && settings && view === 'settings' && (
-        <SettingsScreen settings={settings} onBack={() => setView('home')} onSettings={changeSettings} />
+        <SettingsScreen
+          settings={settings}
+          collections={plan?.collections ?? []}
+          onBack={() => setView('home')}
+          onSettings={changeSettings}
+        />
       )}
       {ready && settings && plan && view === 'weak' && (
         <Weak

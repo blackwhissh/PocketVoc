@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { addWord, deleteWord, exportBackup, importBackup, listWords, resetCard, resetScheduling, updateWord } from '../lib/db.ts'
 import { germanKey, headword } from '../lib/format.ts'
+import { listenOnce, lookupTranslation, parseTable } from '../lib/table.ts'
 import { LEVELS, TOPICS, WORD_TYPES, type Article, type Level, type TopicId, type Word, type WordType } from '../lib/types.ts'
 
 const emptyForm = {
@@ -14,6 +15,7 @@ const emptyForm = {
   sentence: '',
   sentenceEn: '',
   topics: ['mine'] as TopicId[],
+  collection: '',
 }
 
 export function Words({
@@ -51,7 +53,7 @@ export function Words({
     const needle = query.trim().toLowerCase()
     if (!needle) return words
     return words.filter((word) => {
-      const haystack = [word.german, word.article ?? '', ...word.translations, ...word.tags].join(' ').toLowerCase()
+      const haystack = [word.german, word.article ?? '', word.collection ?? '', ...word.translations, ...word.tags].join(' ').toLowerCase()
       return haystack.includes(needle)
     })
   }, [query, words])
@@ -72,6 +74,7 @@ export function Words({
       sentence: word.example?.sentence ?? '',
       sentenceEn: word.example?.translation ?? '',
       topics: TOPICS.filter((topic) => topic.tags.some((tag) => word.tags.includes(tag))).map((topic) => topic.id),
+      collection: word.collection ?? '',
     })
     formRef.current?.scrollIntoView({ block: 'start' })
   }
@@ -110,6 +113,7 @@ export function Words({
       ...(form.sentence.trim()
         ? { example: { sentence: form.sentence.trim(), translation: form.sentenceEn.trim() } }
         : {}),
+      ...(form.collection.trim() ? { collection: form.collection.trim() } : {}),
     }
     try {
       if (editing) {
@@ -131,13 +135,52 @@ export function Words({
     setError(null)
     setMessage(null)
     try {
-      const data: unknown = JSON.parse(await file.text())
+      const text = await file.text()
+      let data: unknown
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = parseTable(text).map((row) => ({
+          german: row.german,
+          translation: row.translation,
+          level: row.level && ['A1', 'A2', 'B1', 'B2'].includes(row.level) ? row.level : 'A1',
+          ...(row.article ? { article: row.article, wordType: 'noun' } : {}),
+          ...(row.plural ? { plural: row.plural } : {}),
+          ...(row.pattern ? { pattern: row.pattern } : {}),
+          tags: ['personal'],
+        }))
+      }
       const result = await importBackup(data)
       const skipped = result.skipped > 0 ? ` ${result.skipped} rows skipped.` : ''
       setMessage(`Imported ${result.words} words.${skipped}`)
       await reload()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'That file could not be imported.')
+    }
+  }
+
+  async function onLookup(intoGerman: boolean) {
+    setError(null)
+    const source = (intoGerman ? form.translation : form.german).trim()
+    if (!source) {
+      setError(intoGerman ? 'Type an English word to look up.' : 'Type a German word to look up.')
+      return
+    }
+    try {
+      const found = await lookupTranslation(source, intoGerman)
+      setForm(intoGerman ? { ...form, german: found } : { ...form, translation: found })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The lookup did not answer.')
+    }
+  }
+
+  async function onHear(intoGerman: boolean) {
+    setError(null)
+    try {
+      const heard = await listenOnce(intoGerman ? 'en-US' : 'de-DE')
+      setForm(intoGerman ? { ...form, translation: heard } : { ...form, german: heard })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The microphone did not hear a word.')
     }
   }
 
@@ -171,7 +214,7 @@ export function Words({
           Import
           <input
             type="file"
-            accept="application/json,.json"
+            accept=".json,.csv,.txt,text/plain,text/csv,application/json"
             onChange={(event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
@@ -197,6 +240,25 @@ export function Words({
           <input
             value={form.translation}
             onChange={(event) => setForm({ ...form, translation: event.target.value })}
+          />
+        </label>
+        <div className="row-actions">
+          <button type="button" className="ghost" onClick={() => void onHear(false)}>
+            Hear German
+          </button>
+          <button type="button" className="ghost" onClick={() => void onLookup(false)}>
+            German to English
+          </button>
+          <button type="button" className="ghost" onClick={() => void onLookup(true)}>
+            English to German
+          </button>
+        </div>
+        <label>
+          Collection
+          <input
+            value={form.collection}
+            onChange={(event) => setForm({ ...form, collection: event.target.value })}
+            placeholder="Optional, such as Café"
           />
         </label>
         <div className="split">
@@ -371,7 +433,7 @@ export function Words({
         Reset scheduling
       </button>
       <p className="quiet sample-hint">
-        Import a JSON array. Each item needs german, translation, and level (A1–B2).
+        Import JSON, a spreadsheet (.csv), or Anki plain text (.txt). A row needs the German word and the English meaning. CSV can use headers german, translation, level, article, plural, pattern.
       </p>
     </section>
   )
