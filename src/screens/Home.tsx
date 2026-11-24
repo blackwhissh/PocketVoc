@@ -1,21 +1,6 @@
 import { useEffect, useState } from 'react'
-import { requestReminderPermission } from '../lib/device.ts'
 import { formatGap } from '../lib/format.ts'
-import { clampGoal, hourLabel } from '../lib/settings.ts'
-import {
-  DIRECTIONS,
-  DIRECTION_LABEL,
-  LEVEL_FOCUS,
-  LEVELS,
-  REMINDER_HOURS,
-  SESSION_SIZES,
-  TOPICS,
-  type Direction,
-  type Level,
-  type PracticePlan,
-  type Settings,
-  type TopicId,
-} from '../lib/types.ts'
+import { TOPICS, type PracticePlan, type Settings } from '../lib/types.ts'
 
 export function Home({
   settings,
@@ -23,6 +8,8 @@ export function Home({
   onPractice,
   onPracticeWords,
   onWords,
+  onOpenSettings,
+  onWeak,
   onSettings,
 }: {
   settings: Settings
@@ -30,11 +17,13 @@ export function Home({
   onPractice: () => void
   onPracticeWords: (wordIds: string[]) => void
   onWords: () => void
+  onOpenSettings: () => void
+  onWeak: () => void
   onSettings: (settings: Settings) => Promise<void>
 }) {
-  const [reminderNote, setReminderNote] = useState<string | null>(null)
   const [offline, setOffline] = useState(() => !navigator.onLine)
   const [installHint, setInstallHint] = useState(false)
+  const [installCopy, setInstallCopy] = useState('')
   useEffect(() => {
     const online = () => setOffline(false)
     const disconnected = () => setOffline(true)
@@ -43,6 +32,11 @@ export function Home({
     const nav = navigator as Navigator & { standalone?: boolean }
     const installed = window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
     setInstallHint(!installed && localStorage.getItem('pocketvoc-install-dismissed') !== '1')
+    setInstallCopy(
+      /android/i.test(navigator.userAgent)
+        ? 'Add Pocket to the Home Screen. Open the browser menu, then choose Add to Home screen or Install app.'
+        : 'Add Pocket to the Home Screen. Share this page, then choose Add to Home Screen.',
+    )
     return () => {
       window.removeEventListener('online', online)
       window.removeEventListener('offline', disconnected)
@@ -53,57 +47,7 @@ export function Home({
   const now = Date.now()
   const sessionCount = plan.sessionIds.length
   const goalPct = Math.min(100, Math.round((plan.practicedToday / settings.dailyGoal) * 100))
-
-  function toggleLevel(level: Level) {
-    const has = settings.levels.includes(level)
-    if (has && settings.levels.length === 1) return
-    const levels = has
-      ? settings.levels.filter((item) => item !== level)
-      : LEVELS.filter((item) => item === level || settings.levels.includes(item))
-    void onSettings({ ...settings, levels })
-  }
-
-  function toggleTopic(topic: TopicId) {
-    if (settings.topics.length === 0) {
-      void onSettings({ ...settings, topics: [topic] })
-      return
-    }
-    const topics = settings.topics.includes(topic)
-      ? settings.topics.filter((item) => item !== topic)
-      : TOPICS.map((item) => item.id).filter((item) => item === topic || settings.topics.includes(item))
-    void onSettings({ ...settings, topics })
-  }
-
-  function changeLimit(delta: number) {
-    const dailyNewLimit = Math.min(30, Math.max(0, settings.dailyNewLimit + delta))
-    if (dailyNewLimit === settings.dailyNewLimit) return
-    void onSettings({ ...settings, dailyNewLimit })
-  }
-
-  function changeGoal(delta: number) {
-    const dailyGoal = clampGoal(settings.dailyGoal + delta)
-    if (dailyGoal === settings.dailyGoal) return
-    void onSettings({ ...settings, dailyGoal })
-  }
-
-  async function toggleReminders() {
-    if (settings.reminders) {
-      setReminderNote(null)
-      await onSettings({ ...settings, reminders: false })
-      return
-    }
-    const permission = await requestReminderPermission()
-    if (permission !== 'granted') {
-      setReminderNote(
-        permission === 'denied'
-          ? 'Notifications are blocked for this site.'
-          : 'This browser cannot show notifications.',
-      )
-      return
-    }
-    setReminderNote(null)
-    await onSettings({ ...settings, reminders: true })
-  }
+  const busiest = Math.max(1, ...plan.days.map((day) => day.reviews))
 
   let note = `${plan.dueReviews} due · ${plan.newAvailable} new`
   if (ready === 0 && plan.newWaiting > 0) note = 'Today’s new cards are done.'
@@ -119,6 +63,9 @@ export function Home({
           <p className="mark">Pocket</p>
           <p className="mark-sub">Today</p>
         </div>
+        <button type="button" className="ghost" onClick={onOpenSettings}>
+          Settings
+        </button>
         <button type="button" className="ghost" onClick={onWords}>
           Words
         </button>
@@ -127,7 +74,7 @@ export function Home({
       {offline && <p className="hint">Offline. Cards already on this phone still open.</p>}
       {installHint && (
         <div className="hint-row">
-          <p className="hint">Add Pocket to the Home Screen. Share this page, then choose Add to Home Screen.</p>
+          <p className="hint">{installCopy}</p>
           <button
             type="button"
             className="text-btn"
@@ -165,6 +112,19 @@ export function Home({
             ? 'Nothing reviewed this week'
             : `${plan.weekRecalled} of ${plan.weekReviews} recalled`}
         </p>
+        <div className="week" aria-label="Reviews on each of the last seven days">
+          {plan.days.map((day, index) => (
+            <div key={`${day.label}-${index}`}>
+              <span>
+                <i style={{ height: `${Math.round((day.reviews / busiest) * 100)}%` }} />
+              </span>
+              <small>
+                {day.label}
+                <b>{day.reviews}</b>
+              </small>
+            </div>
+          ))}
+        </div>
       </div>
 
       {(plan.remembered > 0 || plan.struggling.length > 0) && (
@@ -178,6 +138,11 @@ export function Home({
           {plan.weakIds.length > 0 && (
             <button type="button" className="ghost" onClick={() => onPracticeWords(plan.weakIds)}>
               {plan.weakIds.length === 1 ? 'Practice this word' : 'Practice these words'}
+            </button>
+          )}
+          {plan.weak.length > plan.struggling.length && (
+            <button type="button" className="ghost" onClick={onWeak}>
+              See all {plan.weak.length}
             </button>
           )}
         </div>
@@ -195,153 +160,7 @@ export function Home({
           Show {TOPICS.find((topic) => topic.id === plan.suggestion)?.label} — words slip there most
         </button>
       )}
-
-      <fieldset className="levels compact">
-        <legend>Levels</legend>
-        {LEVELS.map((level) => (
-          <button
-            key={level}
-            type="button"
-            className="chip"
-            aria-pressed={settings.levels.includes(level)}
-            title={LEVEL_FOCUS[level]}
-            onClick={() => toggleLevel(level)}
-          >
-            {level}
-          </button>
-        ))}
-      </fieldset>
-
-      <fieldset className="levels topics">
-        <legend>Topics</legend>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={settings.topics.length === 0}
-          onClick={() => {
-            if (settings.topics.length > 0) void onSettings({ ...settings, topics: [] })
-          }}
-        >
-          All
-        </button>
-        {TOPICS.map((topic) => (
-          <button
-            key={topic.id}
-            type="button"
-            className="chip"
-            aria-pressed={settings.topics.includes(topic.id)}
-            onClick={() => toggleTopic(topic.id)}
-          >
-            {topic.label}
-          </button>
-        ))}
-      </fieldset>
-
-      <fieldset className="levels">
-        <legend>Session</legend>
-        <div className="choices">
-          {SESSION_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              className="chip"
-              aria-pressed={settings.sessionSize === size}
-              onClick={() => void onSettings({ ...settings, sessionSize: size })}
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset className="levels">
-        <legend>Direction</legend>
-        <div className="choices">
-          {DIRECTIONS.map((direction) => (
-            <button
-              key={direction}
-              type="button"
-              className="chip"
-              aria-pressed={settings.direction === direction}
-              onClick={() => void onSettings({ ...settings, direction: direction as Direction })}
-            >
-              {DIRECTION_LABEL[direction]}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="stepper">
-        <div>
-          <p className="step-label">Daily goal</p>
-          <p className="quiet">Reviews you want to finish.</p>
-        </div>
-        <div className="step-controls">
-          <button type="button" className="step" onClick={() => changeGoal(-5)} aria-label="Lower daily goal">
-            −
-          </button>
-          <span>{settings.dailyGoal}</span>
-          <button type="button" className="step" onClick={() => changeGoal(5)} aria-label="Raise daily goal">
-            +
-          </button>
-        </div>
-      </div>
-
-      <div className="stepper">
-        <div>
-          <p className="step-label">New cards each day</p>
-          <p className="quiet">Due reviews always come first.</p>
-        </div>
-        <div className="step-controls">
-          <button type="button" className="step" onClick={() => changeLimit(-5)} aria-label="Fewer new cards">
-            −
-          </button>
-          <span>{settings.dailyNewLimit}</span>
-          <button type="button" className="step" onClick={() => changeLimit(5)} aria-label="More new cards">
-            +
-          </button>
-        </div>
-      </div>
-
-      <div className="stepper">
-        <div>
-          <p className="step-label">Reminder</p>
-          <p className="quiet">One nudge after this hour, when you leave with cards waiting.</p>
-        </div>
-        <button
-          type="button"
-          className="chip remind"
-          aria-pressed={settings.reminders}
-          onClick={() => void toggleReminders()}
-        >
-          {settings.reminders ? 'On' : 'Off'}
-        </button>
-      </div>
-      {settings.reminders && (
-        <label className="hour">
-          After
-          <select
-            value={settings.reminderHour}
-            onChange={(event) => void onSettings({ ...settings, reminderHour: Number(event.target.value) })}
-          >
-            {REMINDER_HOURS.map((hour) => (
-              <option key={hour} value={hour}>
-                {hourLabel(hour)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {reminderNote && <p className="error">{reminderNote}</p>}
-
-      <label className="toggle-line">
-        <input
-          type="checkbox"
-          checked={settings.speech}
-          onChange={(event) => void onSettings({ ...settings, speech: event.target.checked })}
-        />
-        Pronunciation on the answer
-      </label>
+      <p className="quiet">Levels, topics, session length, and reminders are in Settings.</p>
     </section>
   )
 }

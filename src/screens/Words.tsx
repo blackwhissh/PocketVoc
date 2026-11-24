@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { addWord, deleteWord, exportBackup, importBackup, listWords, resetScheduling, updateWord } from '../lib/db.ts'
-import { headword } from '../lib/format.ts'
-import { LEVELS, WORD_TYPES, type Article, type Level, type Word, type WordType } from '../lib/types.ts'
+import { addWord, deleteWord, exportBackup, importBackup, listWords, resetCard, resetScheduling, updateWord } from '../lib/db.ts'
+import { germanKey, headword } from '../lib/format.ts'
+import { LEVELS, TOPICS, WORD_TYPES, type Article, type Level, type TopicId, type Word, type WordType } from '../lib/types.ts'
 
 const emptyForm = {
   german: '',
@@ -13,6 +13,7 @@ const emptyForm = {
   pattern: '',
   sentence: '',
   sentenceEn: '',
+  topics: ['mine'] as TopicId[],
 }
 
 export function Words({
@@ -39,6 +40,13 @@ export function Words({
     void reload()
   }, [])
 
+  const similar = useMemo(() => {
+    const key = germanKey(form.german)
+    if (!key) return null
+    const found = words.find((word) => word.id !== editing?.id && germanKey(word.german) === key)
+    return found ? headword(found) : null
+  }, [editing?.id, form.german, words])
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     if (!needle) return words
@@ -63,6 +71,7 @@ export function Words({
       pattern: word.pattern ?? '',
       sentence: word.example?.sentence ?? '',
       sentenceEn: word.example?.translation ?? '',
+      topics: TOPICS.filter((topic) => topic.tags.some((tag) => word.tags.includes(tag))).map((topic) => topic.id),
     })
     formRef.current?.scrollIntoView({ block: 'start' })
   }
@@ -85,13 +94,16 @@ export function Words({
       return
     }
     const unchanged = editing && translation === editing.translations.join(' / ')
+    const tags = [
+      ...new Set(form.topics.flatMap((id) => TOPICS.find((topic) => topic.id === id)?.tags ?? [])),
+    ]
     const word: Word = {
       id: editing?.id ?? `user-${crypto.randomUUID()}`,
       german,
       translations: unchanged ? editing.translations : [translation],
       level: form.level,
       wordType: form.wordType,
-      tags: editing?.tags ?? ['personal'],
+      tags: tags.length > 0 ? tags : ['personal'],
       ...(form.wordType === 'noun' ? { article: form.article } : {}),
       ...(form.wordType === 'noun' && form.plural.trim() ? { plural: form.plural.trim() } : {}),
       ...(form.pattern.trim() ? { pattern: form.pattern.trim() } : {}),
@@ -236,6 +248,28 @@ export function Words({
             </label>
           </div>
         )}
+        {similar && <p className="note">Similar word already saved: {similar}.</p>}
+        <fieldset className="levels topics">
+          <legend>Topics</legend>
+          {TOPICS.map((topic) => (
+            <button
+              key={topic.id}
+              type="button"
+              className="chip"
+              aria-pressed={form.topics.includes(topic.id)}
+              onClick={() =>
+                setForm({
+                  ...form,
+                  topics: form.topics.includes(topic.id)
+                    ? form.topics.filter((id) => id !== topic.id)
+                    : [...form.topics, topic.id],
+                })
+              }
+            >
+              {topic.label}
+            </button>
+          ))}
+        </fieldset>
         <label>
           Pattern
           <input
@@ -275,6 +309,18 @@ export function Words({
           {editing && (
             <button type="button" className="ghost" onClick={cancelEdit}>
               Cancel
+            </button>
+          )}
+          {editing && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                if (!window.confirm('Reset the schedule for this word?')) return
+                void resetCard(editing.id).then(() => setMessage('Schedule reset for this word.'))
+              }}
+            >
+              Reset this card
             </button>
           )}
         </div>

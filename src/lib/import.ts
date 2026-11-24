@@ -84,6 +84,7 @@ function asCard(value: unknown): StoredCard | null {
     lapses: typeof value.lapses === 'number' ? value.lapses : 0,
     state: value.state,
     ...(typeof value.last_review === 'number' ? { last_review: value.last_review } : {}),
+    ...(value.side === 'de' || value.side === 'en' ? { side: value.side } : {}),
   }
 }
 
@@ -121,6 +122,7 @@ function asSettings(value: unknown): Settings | undefined {
       ? { topics: value.topics.filter((topic): topic is string => typeof topic === 'string') }
       : {}),
     ...(typeof value.sessionSize === 'number' ? { sessionSize: value.sessionSize } : {}),
+    ...(typeof value.retention === 'number' ? { retention: value.retention } : {}),
   })
 }
 

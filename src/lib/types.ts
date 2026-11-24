@@ -31,8 +31,18 @@ export interface Word {
   example?: Example
 }
 
+export const RETENTIONS = [80, 90, 95] as const
+export type Retention = (typeof RETENTIONS)[number]
+
+export const RETENTION_LABEL: Record<Retention, string> = {
+  80: 'Fewer',
+  90: 'Balanced',
+  95: 'More',
+}
+
 export interface StoredCard {
   wordId: string
+  side?: 'de' | 'en'
   due: number
   stability: number
   difficulty: number
@@ -87,6 +97,11 @@ export interface Struggle {
   lapses: number
 }
 
+export interface DayCount {
+  label: string
+  reviews: number
+}
+
 export interface Settings {
   id: 'settings'
   levels: Level[]
@@ -98,6 +113,7 @@ export interface Settings {
   speech: boolean
   topics: TopicId[]
   sessionSize: SessionSize
+  retention: Retention
 }
 
 export interface PracticePlan {
@@ -111,6 +127,8 @@ export interface PracticePlan {
   remembered: number
   struggling: Struggle[]
   weakIds: string[]
+  weak: Struggle[]
+  days: DayCount[]
   streak: number
   weekReviews: number
   weekRecalled: number

@@ -17,25 +17,33 @@ export function ratingLabel(rating: Grade): string {
   return RATING_LABEL[rating]
 }
 
-export function makeScheduler(enableFuzz: boolean) {
+export function makeScheduler(enableFuzz: boolean, retention = 90) {
   return fsrs(
     generatorParameters({
       enable_fuzz: enableFuzz,
       enable_short_term: true,
-      request_retention: 0.9,
+      request_retention: retention / 100,
     }),
   )
 }
 
-const scheduler = makeScheduler(true)
+const engines = new Map<string, ReturnType<typeof makeScheduler>>()
+
+function schedulerFor(enableFuzz: boolean, retention: number) {
+  const key = `${enableFuzz}:${retention}`
+  const cached = engines.get(key)
+  if (cached) return cached
+  const created = makeScheduler(enableFuzz, retention)
+  engines.set(key, created)
+  return created
+}
 
 export function emptyCard(now: Date): Card {
   return createEmptyCard(now)
 }
 
-export function previewRatings(card: CardInput, now: Date, fuzz = true): RecordLog {
-  const engine = fuzz ? scheduler : makeScheduler(false)
-  return engine.repeat(card, now)
+export function previewRatings(card: CardInput, now: Date, fuzz = true, retention = 90): RecordLog {
+  return schedulerFor(fuzz, retention).repeat(card, now)
 }
 
 export function toCardInput(card: StoredCard): CardInput {

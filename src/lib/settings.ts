@@ -10,10 +10,12 @@ import {
   type Direction,
   TOPICS,
   type Level,
+  type Retention,
   type SessionSize,
   type Settings,
   type TopicId,
 } from './types.ts'
+import { RETENTIONS } from './types.ts'
 
 export function clampGoal(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_GOAL
@@ -39,8 +41,16 @@ export function cleanTopics(values: readonly string[] | undefined): TopicId[] {
   return TOPICS.map((topic) => topic.id).filter((id) => picked.has(id))
 }
 
+export function retentionOf(value: number | undefined): Retention {
+  return (RETENTIONS as readonly number[]).includes(value ?? -1) ? (value as Retention) : 90
+}
+
 export function withDefaults(
-  input?: Partial<Omit<Settings, 'topics' | 'sessionSize'>> & { topics?: readonly string[]; sessionSize?: number },
+  input?: Partial<Omit<Settings, 'topics' | 'sessionSize' | 'retention'>> & {
+    topics?: readonly string[]
+    sessionSize?: number
+    retention?: number
+  },
 ): Settings {
   const levels = (input?.levels ?? []).filter((level): level is Level =>
     (LEVELS as readonly string[]).includes(level),
@@ -56,6 +66,7 @@ export function withDefaults(
     speech: input?.speech !== false,
     topics: cleanTopics(input?.topics),
     sessionSize: sessionSizeOf(input?.sessionSize),
+    retention: retentionOf(input?.retention),
   }
 }
 

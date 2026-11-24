@@ -354,6 +354,50 @@ button:disabled {
   border: 1px solid var(--line);
 }
 
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.week span {
+  display: flex;
+  align-items: flex-end;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(243, 236, 223, 0.08);
+  overflow: hidden;
+}
+
+.week i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--accent);
+}
+
+.week small {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.week b {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.word-list small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
 .progress {
   height: 3px;
   border-radius: 99px;

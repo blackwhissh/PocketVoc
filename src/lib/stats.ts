@@ -1,6 +1,6 @@
 import { startOfLocalDay } from './format.ts'
 import { localDayKey } from './settings.ts'
-import { TOPICS, type Level, type TopicId } from './types.ts'
+import { TOPICS, type DayCount, type Level, type TopicId } from './types.ts'
 
 export function practiceStreak(reviewedAt: readonly number[], now: Date): number {
   const days = new Set(reviewedAt.map((stamp) => localDayKey(new Date(stamp))))
@@ -29,6 +29,23 @@ export function weekRecall(
   const start = startOfWeek(now)
   const week = logs.filter((log) => log.reviewedAt >= start)
   return { total: week.length, recalled: week.filter((log) => log.rating > 1).length }
+}
+
+export function lastSevenDays(reviewedAt: readonly number[], now: Date): DayCount[] {
+  const counts = new Map<string, number>()
+  for (const stamp of reviewedAt) {
+    const key = localDayKey(new Date(stamp))
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const days: DayCount[] = []
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset)
+    days.push({
+      label: date.toLocaleDateString('en', { weekday: 'narrow' }),
+      reviews: counts.get(localDayKey(date)) ?? 0,
+    })
+  }
+  return days
 }
 
 export function suggestTopic(

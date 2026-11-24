@@ -1,11 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { parseImport } from './import.ts'
+import { baseWordId, enCardId, includeInDirection, missingEnWordIds } from './cards.ts'
 import { headword, startOfLocalDay } from './format.ts'
+import { parseImport } from './import.ts'
 import { summarizeProgress } from './practice.ts'
 import { planPractice, type DeckCard } from './queue.ts'
 import { emptyCard, storedFromCard } from './scheduler.ts'
 import { withDefaults } from './settings.ts'
-import { practiceStreak, suggestTopic, weekRecall, weekReviewCount } from './stats.ts'
+import { practiceStreak, suggestTopic, lastSevenDays, weekRecall, weekReviewCount } from './stats.ts'
 import type { Card, Grade } from 'ts-fsrs'
 import { State } from 'ts-fsrs'
 import type { Level, PracticePlan, ReviewLogRecord, Settings, StoredCard, Word } from './types.ts'
@@ -65,20 +66,21 @@ async function introducedToday(now: Date): Promise<number> {
 export async function loadPlan(now = new Date()): Promise<{ settings: Settings | undefined; plan: PracticePlan | null }> {
   const settings = await getSettings()
   if (!settings) return { settings, plan: null }
+  if (settings.direction === 'mixed') await ensureBothDirections(now)
   const words = await db.words.toArray()
-  const cards = await db.cards.toArray()
+  const cards = (await db.cards.toArray()).filter((card) => includeInDirection(card, settings.direction))
   const byId = new Map(words.map((word) => [word.id, word]))
   const seedOrder = new Map(SEED_WORDS.map((word, index) => [word.id, index]))
   const deck: DeckCard[] = []
   for (const card of cards) {
-    const word = byId.get(card.wordId)
+    const word = byId.get(baseWordId(card.wordId))
     if (!word) continue
     deck.push({
       wordId: card.wordId,
       level: word.level,
       due: card.due,
       state: card.state,
-      order: seedOrder.get(card.wordId) ?? 10_000,
+      order: seedOrder.get(word.id) ?? 10_000,
       tags: word.tags,
     })
   }
@@ -89,10 +91,18 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
     db.logs.toArray(),
   ])
   const reviewedAt = logs.map((log) => log.reviewedAt)
-  const labels = new Map(words.map((word) => [word.id, headword(word)]))
+  const labels = new Map(
+    cards.flatMap((card) => {
+      const word = byId.get(baseWordId(card.wordId))
+      if (!word) return []
+      const side = card.side ?? (card.wordId.endsWith(':en') ? 'en' : '')
+      const label = side === 'en' ? `${headword(word)} · EN` : headword(word)
+      return [[card.wordId, label] as const]
+    }),
+  )
   const progress = summarizeProgress(
     cards.flatMap((card) => {
-      const word = byId.get(card.wordId)
+      const word = byId.get(baseWordId(card.wordId))
       if (!word) return []
       return [
         {
@@ -127,9 +137,10 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
       streak: practiceStreak(reviewedAt, now),
       weekReviews: weekReviewCount(reviewedAt, now),
       weekRecalled: weekRecall(logs, now).recalled,
+      days: lastSevenDays(reviewedAt, now),
       suggestion: suggestTopic(
         cards.flatMap((card) => {
-          const word = byId.get(card.wordId)
+          const word = byId.get(baseWordId(card.wordId))
           if (!word) return []
           return [{ level: word.level, lapses: card.lapses, tags: word.tags }]
         }),
@@ -140,9 +151,9 @@ export async function loadPlan(now = new Date()): Promise<{ settings: Settings |
   }
 }
 
-export async function loadWord(wordId: string): Promise<{ word: Word; card: StoredCard } | null> {
-  const word = await db.words.get(wordId)
-  const card = await db.cards.get(wordId)
+export async function loadWord(cardId: string): Promise<{ word: Word; card: StoredCard } | null> {
+  const word = await db.words.get(baseWordId(cardId))
+  const card = await db.cards.get(cardId)
   if (!word || !card) return null
   return { word, card }
 }
@@ -188,6 +199,22 @@ export async function listWords(): Promise<Word[]> {
   return words.sort((a, b) => a.level.localeCompare(b.level) || a.german.localeCompare(b.german, 'de'))
 }
 
+export async function ensureBothDirections(now = new Date()): Promise<void> {
+  const words = await db.words.toArray()
+  const cards = await db.cards.toArray()
+  const cardIds = new Set(cards.map((card) => card.wordId))
+  const missing = missingEnWordIds(
+    words.map((word) => word.id),
+    cardIds,
+  ).map((wordId) => ({ ...storedFromCard(enCardId(wordId), emptyCard(now)), side: 'en' as const }))
+  const unmarked = cards.filter((card) => !card.side && !card.wordId.endsWith(':en'))
+  if (missing.length === 0 && unmarked.length === 0) return
+  await db.transaction('rw', db.cards, async () => {
+    for (const card of unmarked) await db.cards.put({ ...card, side: 'de' })
+    if (missing.length > 0) await db.cards.bulkAdd(missing)
+  })
+}
+
 export async function addWord(word: Word, now = new Date()): Promise<void> {
   const duplicate = await db.words
     .filter(
@@ -198,9 +225,15 @@ export async function addWord(word: Word, now = new Date()): Promise<void> {
     )
     .first()
   if (duplicate) throw new Error('That word is already in this level.')
+  const settings = await getSettings()
+  const primary = { ...storedFromCard(word.id, emptyCard(now)), ...(settings?.direction === 'mixed' ? { side: 'de' as const } : {}) }
+  const cards =
+    settings?.direction === 'mixed'
+      ? [primary, { ...storedFromCard(enCardId(word.id), emptyCard(now)), side: 'en' as const }]
+      : [primary]
   await db.transaction('rw', db.words, db.cards, async () => {
     await db.words.add(word)
-    await db.cards.add(storedFromCard(word.id, emptyCard(now)))
+    await db.cards.bulkAdd(cards)
   })
 }
 
@@ -221,10 +254,12 @@ export async function updateWord(word: Word): Promise<void> {
 }
 
 export async function deleteWord(id: string): Promise<void> {
+  const base = baseWordId(id)
+  const cardIds = [base, enCardId(base)]
   await db.transaction('rw', db.words, db.cards, db.logs, async () => {
-    await db.words.delete(id)
-    await db.cards.delete(id)
-    await db.logs.where('wordId').equals(id).delete()
+    await db.words.delete(base)
+    await db.cards.bulkDelete(cardIds)
+    await db.logs.where('wordId').anyOf(cardIds).delete()
   })
 }
 
@@ -258,9 +293,25 @@ export async function importBackup(data: unknown, now = new Date()): Promise<{ w
   return { words: draft.words.length, skipped: draft.skipped }
 }
 
+export async function resetCard(wordId: string, now = new Date()): Promise<void> {
+  const base = baseWordId(wordId)
+  const ids = [base, enCardId(base)]
+  await db.transaction('rw', db.cards, db.logs, async () => {
+    for (const id of ids) {
+      const card = await db.cards.get(id)
+      if (!card) continue
+      await db.cards.put({ ...storedFromCard(id, emptyCard(now)), ...(card.side ? { side: card.side } : {}) })
+    }
+    await db.logs.where('wordId').anyOf(ids).delete()
+  })
+}
+
 export async function resetScheduling(now = new Date()): Promise<void> {
   const cards = await db.cards.toArray()
-  const fresh = cards.map((card) => storedFromCard(card.wordId, emptyCard(now)))
+  const fresh = cards.map((card) => ({
+    ...storedFromCard(card.wordId, emptyCard(now)),
+    ...(card.side ? { side: card.side } : {}),
+  }))
   await db.transaction('rw', db.cards, db.logs, async () => {
     await db.logs.clear()
     await db.cards.bulkPut(fresh)

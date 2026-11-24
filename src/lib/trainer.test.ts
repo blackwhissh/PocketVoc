@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyCard, Rating, State } from 'ts-fsrs'
 import { answersMatch, promptForCheck, wordChecks } from './checks.ts'
-import { formatGap, seedId } from './format.ts'
+import { includeInDirection, missingEnWordIds } from './cards.ts'
+import { formatGap, germanKey, seedId } from './format.ts'
 import { parseImport } from './import.ts'
 import { germanToSpeak, promptSide, summarizeProgress } from './practice.ts'
 import { planPractice } from './queue.ts'
-import { clampGoal, cleanTopics, sessionSizeOf, withDefaults } from './settings.ts'
-import { practiceStreak, suggestTopic, weekRecall, weekReviewCount } from './stats.ts'
+import { clampGoal, cleanTopics, retentionOf, sessionSizeOf, withDefaults } from './settings.ts'
+import { lastSevenDays, practiceStreak, suggestTopic, weekRecall, weekReviewCount } from './stats.ts'
 import { queueAfterUndo } from './undo.ts'
 import { previewRatings, shouldRequeue } from './scheduler.ts'
 import type { DeckCard } from './queue.ts'
@@ -197,6 +198,9 @@ describe('practice settings', () => {
     expect(sessionSizeOf(10)).toBe(10)
     expect(sessionSizeOf(7)).toBe(20)
     expect(withDefaults({ levels: ['A1'] }).sessionSize).toBe(20)
+    expect(retentionOf(95)).toBe(95)
+    expect(retentionOf(70)).toBe(90)
+    expect(withDefaults({ levels: ['A1'] }).retention).toBe(90)
   })
 
   it('counts a week-long gap as sticking and repeated lapses as needs work', () => {
@@ -303,6 +307,30 @@ describe('card checks', () => {
     expect(answersMatch('plural', 'die Äpfel', 'Apfel')).toBe(false)
     expect(answersMatch('pattern', 'Ich heiße …', 'ich heiße')).toBe(true)
     expect(answersMatch('pattern', 'etwas essen', '')).toBe(false)
+  })
+})
+
+describe('direction cards', () => {
+  it('keeps one schedule until Both is chosen', () => {
+    const legacy = { wordId: 'apfel' }
+    const english = { wordId: 'apfel:en', side: 'en' as const }
+    expect(includeInDirection(legacy, 'de-en')).toBe(true)
+    expect(includeInDirection(english, 'de-en')).toBe(false)
+    expect(includeInDirection(legacy, 'en-de')).toBe(true)
+    expect(includeInDirection({ wordId: 'apfel', side: 'de' }, 'en-de')).toBe(false)
+    expect(includeInDirection(english, 'mixed')).toBe(true)
+    expect(missingEnWordIds(['apfel', 'brot'], new Set(['apfel:en']))).toEqual(['brot'])
+  })
+})
+
+describe('seven days', () => {
+  it('counts reviews on each of the last seven local days', () => {
+    const tuesday = new Date(2026, 10, 24, 15)
+    const days = lastSevenDays([tuesday.getTime()], tuesday)
+    expect(days).toHaveLength(7)
+    expect(days[6]?.reviews).toBe(1)
+    expect(days[5]?.reviews).toBe(0)
+    expect(germanKey('Äpfel')).toBe('aepfel')
   })
 })
 

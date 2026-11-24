@@ -29,7 +29,7 @@ Open the local address Vite prints. The app is a PWA: on iPhone, share the page 
 ## Phases
 
 1. **Checks on the card.** Article, plural, pattern, and the missed-word summary. Done.
-2. **A quieter Today.** Settings on their own screen, the full weak-word list, the last seven days, a retention control, reset for one card, tags, and a separate due date for each direction.
+2. **A quieter Today.** Settings live on their own screen. Today shows the last seven days, a short weak-word list, and a link to the full list. Memory can be Fewer, Balanced, or More. A word can be retagged, and one word’s schedule can be reset. Choosing Both gives every word a separate German card and English card.
 3. **Sentences you saw.** Photograph or paste a German sentence, confirm the words, keep the photo, and hide one word in that line.
 4. **Packs.** Offline packs of about 25 words, a grammar set, and optional exam-style lists.
 5. **Bring words in.** Dictionary lookup, spreadsheet and Anki import, voice search, and collections.

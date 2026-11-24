@@ -39,7 +39,7 @@ export function summarizeProgress(
   labels: ReadonlyMap<string, string>,
   selected: readonly Level[],
   topics: readonly TopicId[] = [],
-): { remembered: number; struggling: Struggle[]; weakIds: string[] } {
+): { remembered: number; struggling: Struggle[]; weak: Struggle[]; weakIds: string[] } {
   const allowed = new Set(selected)
   let remembered = 0
   const struggling: Struggle[] = []
@@ -62,6 +62,7 @@ export function summarizeProgress(
   return {
     remembered,
     struggling: struggling.slice(0, 4),
+    weak: struggling,
     weakIds: struggling.map((item) => item.wordId),
   }
 }

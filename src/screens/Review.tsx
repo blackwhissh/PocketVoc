@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { answersMatch, checkCorrection, checkExpected, promptForCheck, wordChecks } from '../lib/checks.ts'
+import { reviewSide } from '../lib/cards.ts'
 import { applyReview, loadPlan, loadWord, revertReview } from '../lib/db.ts'
 import { speakGerman, stopSpeech } from '../lib/device.ts'
 import { formatGap, headword, typeLabel } from '../lib/format.ts'
-import { germanToSpeak, promptSide, promptText, type PromptSide } from '../lib/practice.ts'
+import { germanToSpeak, promptText, type PromptSide } from '../lib/practice.ts'
 import { previewRatings, ratingLabel, RATING_ORDER, shouldRequeue, toCardInput } from '../lib/scheduler.ts'
 import { queueAfterUndo } from '../lib/undo.ts'
 import type { Settings, StoredCard, Word } from '../lib/types.ts'
@@ -96,9 +97,9 @@ export function Review({
       setShown({
         word: loaded.word,
         card: loaded.card,
-        side: promptSide(loaded.word.id, settings.direction),
+        side: reviewSide(loaded.card, settings.direction),
         reviewedAt: reviewedAt.getTime(),
-        preview: previewRatings(toCardInput(loaded.card), reviewedAt),
+        preview: previewRatings(toCardInput(loaded.card), reviewedAt, true, settings.retention),
       })
     })
     return () => {

@@ -32,6 +32,16 @@ export function formatGap(fromMs: number, toMs: number): string {
   return `${Math.round(days / 365)}y`
 }
 
+export function germanKey(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase('de-DE')
+    .replaceAll('ä', 'ae')
+    .replaceAll('ö', 'oe')
+    .replaceAll('ü', 'ue')
+    .replaceAll('ß', 'ss')
+}
+
 export function headword(word: Word): string {
   if (word.wordType === 'noun' && word.article) return `${word.article} ${word.german}`
   return word.german
